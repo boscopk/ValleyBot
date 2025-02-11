@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stardew Valley Chatbot</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="chat-container">
+        <h1>🌾 Stardew Sage</h1>
+        <div class="chat-box" id="chat-history"></div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="Pergunte sobre Stardew Valley..." onkeypress="handleKeyPress(event)">
+            <button onclick="sendMessage()">Enviar</button>
+        </div>
+    </div>
+
+    <script>
+        // Permitir envio ao pressionar "Enter"
+        function handleKeyPress(event) {
+            if (event.key === "Enter") {
+                sendMessage();
+            }
+        }
+
+        async function sendMessage() {
+            const userInput = document.getElementById('user-input').value.trim();
+            if (!userInput) return;
+
+            const chatHistory = document.getElementById('chat-history');
+
+            // Adiciona mensagem do usuário
+            const userMessage = document.createElement('div');
+            userMessage.classList.add('message', 'user-message');
+            userMessage.innerHTML = `<p>${userInput}</p>`;
+            chatHistory.appendChild(userMessage);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+            document.getElementById('user-input').value = "";
+
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: userInput })
+                });
+
+                if (!response.ok) {
+                    console.error("Erro na resposta da API:", response.statusText);
+                    return;
+                }
+
+                const data = await response.json();
+
+                // Criar balão de diálogo do bot no estilo Stardew Valley
+                const botMessageContainer = document.createElement('div');
+                botMessageContainer.classList.add('bot-message-container');
+
+                const botMessage = document.createElement('div');
+                botMessage.classList.add('message', 'bot-message');
+
+                const botText = document.createElement('p');
+                botMessage.appendChild(botText);
+                botMessageContainer.appendChild(botMessage);
+                chatHistory.appendChild(botMessageContainer);
+
+                let index = 0;
+                function typeEffect() {
+                    if (index < data.answer.length) {
+                        botText.innerHTML = formatMessage(data.answer.substring(0, index + 1));
+                        index++;
+                        setTimeout(typeEffect, 20);
+                    } else {
+                        chatHistory.scrollTop = chatHistory.scrollHeight;
+                    }
+                }
+                typeEffect();
+
+            } catch (error) {
+                console.error("Erro ao enviar mensagem:", error);
+            }
+        }
+
+        function formatMessage(text) {
+            return text
+                .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>") // Negrito
+                .replace(/\n/g, "<br>") // Quebra de linha
+                .replace(/- (.*?)(\n|$)/g, "<li>$1</li>") // Listas não numeradas
+                .replace(/(\d+)\. (.*?)(\n|$)/g, "<li><b>$1.</b> $2</li>") // Listas numeradas
+                .replace(/💦😅/g, "💦😅 regador")
+                .replace(/🔨⛏️/g, "🔨⛏️ ferreiro")
+                .replace(/🔍/g, "🔎"); // Pequenos ajustes de emojis
+        }
+    </script>
+</body>
+</html>

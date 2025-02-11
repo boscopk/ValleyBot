@@ -1,0 +1,9 @@
+flask
+langchain
+beautifulsoup4
+sentence-transformers
+faiss-cpu
+requests
+python-dotenv
+sentencepiece
+nltk
