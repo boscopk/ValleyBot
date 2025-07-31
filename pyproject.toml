@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["backend"]
+
+[project]
+name = "valleybot"
+version = "1.0.0"
+authors = [
+    {name = "Boscopk", email = "contato.jbsj@gmail.com"},
+]
+description = "Um assistente de Stardew Valley"
+requires-python = ">=3.9"

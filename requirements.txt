@@ -7,3 +7,10 @@ requests
 python-dotenv
 sentencepiece
 nltk
+pinecone
+supabase
+python-jose[cryptography]
+passlib[bcrypt]
+pydantic
+python-multipart
+email-validator
