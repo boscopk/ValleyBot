@@ -1,0 +1,230 @@
+.container {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  position: relative;
+  overflow: hidden;
+}
+
+.loginCard {
+  position: relative;
+  z-index: 10;
+  background: rgba(244, 234, 222, 0.95);
+  border-radius: 16px;
+  border: 4px solid #DEB887;
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 450px;
+  margin: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.logoContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.logo {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+  animation: bounce 2s infinite;
+}
+
+.title {
+  font-size: 2.5rem;
+  color: #8B4513;
+  margin: 1rem 0;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+.subtitle {
+  font-size: 1.5rem;
+  color: #8B4513;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.inputGroup label {
+  font-size: 1.1rem;
+  color: #8B4513;
+  font-weight: bold;
+}
+
+.input {
+  padding: 1rem;
+  border-radius: 8px;
+  border: 3px solid #DEB887;
+  background: rgba(255, 255, 255, 0.8);
+  font-family: 'VT323', monospace;
+  font-size: 1.2rem;
+  color: #2c1810;
+  transition: all 0.3s ease;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #FFD700;
+  box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.3);
+}
+
+.loginButton {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 8px;
+  border: none;
+  background: #4A8B22;
+  color: white;
+  font-family: 'VT323', monospace;
+  font-size: 1.3rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 3px solid #DEB887;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
+}
+
+.loginButton:hover:not(:disabled) {
+  background: #FFD700;
+  color: #8B4513;
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.loginButton:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 1.5rem 0;
+  color: #8B4513;
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 2px solid #DEB887;
+}
+
+.divider span {
+  margin: 0 1rem;
+  font-size: 1.1rem;
+}
+
+.googleButton {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 3px solid #DEB887;
+  background: white;
+  color: #333;
+  font-family: 'VT323', monospace;
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+}
+
+.googleButton:hover:not(:disabled) {
+  background: #f1f1f1;
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.googleButton:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.registerText {
+  margin-top: 1.5rem;
+  color: #8B4513;
+  font-size: 1.1rem;
+}
+
+.registerLink {
+  color: #4A8B22;
+  text-decoration: none;
+  font-weight: bold;
+  transition: all 0.3s ease;
+}
+
+.registerLink:hover {
+  color: #FFD700;
+  text-decoration: underline;
+}
+
+.errorMessage {
+  background: rgba(255, 0, 0, 0.1);
+  border: 2px solid rgba(255, 0, 0, 0.3);
+  color: darkred;
+  padding: 0.8rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  width: 100%;
+  text-align: center;
+}
+
+.farmBackground {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('/images/farm-background.jpg');
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+}
+
+.farmOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1;
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@media (max-width: 768px) {
+  .loginCard {
+    max-width: 90%;
+    padding: 1.5rem;
+  }
+}

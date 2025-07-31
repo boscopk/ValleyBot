@@ -1,0 +1,330 @@
+Verão é a segunda estação pela qual novos jogadores passam. É seguido pelo Outono e precedido pela Primavera . No verão, a grama permanece verde, embora visivelmente mais amarela do que a grama da primavera era. As árvores já não estão florescendo e em vez disso são grossas com folhas verdes vibrantes. Ocasionalmente, borboletas azuis podem ser vistas voando pela tela. Já durante a noite aparecem vagalumes que podem ser vistos voando pela tela. Qualquer cultivo plantado na primavera vai murchar e morrer no 1º dia de verão. Porém, novos cultivos , peixes e itens coletáveis estão disponíveis.
+
+TÍTULO: Eventos Quando você acorda no terceiro dia de verão no primeiro ano, ocorre um terremoto, desbloqueando o spa e a área da ferrovia
+
+TÍTULO: Cultivos Os seguintes cultivos crescem no verão. Note na tabela abaixo que a coluna "Preço da semente" é o valor encontrado no Armazém do Pierre , exceto quando indicado.
+
+TÍTULO: Colheita Única
+
+TÍTULO: Colheitas Múltiplas Note que cada plantação de Mirtilo produz 3 mirtilos e cada plantação de grãos de café produz 4 grãos de café ao serem colhidos.
+
+TÍTULO: Coleta O jogador pode encontrar os seguinte itens enquanto coleta durante o verão:
+
+TÍTULO: Peixes Há uma variedade de peixes que só podem ser capturados durante estações específicas. Aqueles que podem ser capturados durante o verão estão listados abaixo. Nota: Qualquer peixe pode ser usado em receitas com a etiqueta "qualquer peixe" ( ex. Sashimi , Rolinhos de arroz , Fertilizante de qualidade ).
+
+TÍTULO: Dicas de "Vivendo da terra"
+
+TÍTULO: Dança das Medusas-da-Lua
+Dia: 11 | Nome: Luau
+Dia: 20–21 | Nome: Competição de Truta
+Dia: 28 | Nome: Dança das Medusas-da-Lua
+
+TÍTULO: Dança das Medusas-da-Lua
+Dia: 12–14 | Evento: Chance de coletaveis extras na praia
+
+TÍTULO: praia
+Dia: 04 | Aldeões: Jas
+Dia: 08 | Aldeões: Gus
+Dia: 10 | Aldeões: Maru
+Dia: 13 | Aldeões: Alex
+Dia: 17 | Aldeões: Sam
+Dia: 19 | Aldeões: Demetrius
+Dia: 22 | Aldeões: Anão
+Dia: 24 | Aldeões: Willy
+Dia: 26 | Aldeões: Leo
+
+TÍTULO: Armazém do Pierre
+Cultivo: Melão | Preço da Semente: data-sort-value="80"> 80 ouros | Dias para Crescer: 12 dias | Máximo de Colheitas por Estação: 2 | Preço de Venda: data-sort-value="250"> 250 ouros | Ouro/Dia: ≈ data-sort-value="14.17"> 14,17 ouros
+Cultivo: Papoula | Preço da Semente: data-sort-value="100"> 100 ouros | Dias para Crescer: 7 dias | Máximo de Colheitas por Estação: 3 | Preço de Venda: data-sort-value="140"> 140 ouros | Ouro/Dia: ≈ data-sort-value="5.71"> 5,71 ouros
+Cultivo: Rabanete | Preço da Semente: data-sort-value="40"> 40 ouros | Dias para Crescer: 6 dias | Máximo de Colheitas por Estação: 4 | Preço de Venda: data-sort-value="90"> 90 ouros | Ouro/Dia: ≈ data-sort-value="8.33"> 8,33 ouros
+Cultivo: Repolho roxo | Preço da Semente: data-sort-value="100"> 100 ouros | Dias para Crescer: 9 dias | Máximo de Colheitas por Estação: 3 | Preço de Venda: data-sort-value="260"> 260 ouros | Ouro/Dia: ≈ data-sort-value="17.78"> 17,78 ouros
+Cultivo: Carambola | Preço da Semente: Oásis : data-sort-value="400"> 400 ouros | Dias para Crescer: 13 dias | Máximo de Colheitas por Estação: 2 | Preço de Venda: data-sort-value="750"> 750 ouros | Ouro/Dia: ≈ data-sort-value="26.92"> 26,92 ouros
+Cultivo: Flor-Miçanga | Preço da Semente: data-sort-value="50"> 50 ouros | Dias para Crescer: 8 dias | Máximo de Colheitas por Estação: 3 | Preço de Venda: data-sort-value="90"> 90 ouros | Ouro/Dia: data-sort-value="5"> 5 ouros
+Cultivo: Trigo | Preço da Semente: data-sort-value="10"> 10 ouros | Dias para Crescer: 4 dias | Máximo de Colheitas por Estação: Verão: 6 | Preço de Venda: data-sort-value="25"> 25 ouros | Ouro/Dia: data-sort-value="3.75"> 3,75 ouros
+Verão e Outono : 13
+Cultivo: Girassol | Preço da Semente: Armazém do Pierre : data-sort-value="200"> 200 ouros | Dias para Crescer: 8 dias | Máximo de Colheitas por Estação: Verão: 3 | Preço de Venda: data-sort-value="80"> 80 ouros | Ouro/Dia: Comprado no Armazém do Pierre: data-sort-value="-15"> -15 ouros
+Mercado Joja : data-sort-value="125"> 125 ouros | Verão e Outono : 6 | Comprado no Mercado Joja: ≈ data-sort-value="-5.62"> -5,62 ouros
+
+TÍTULO: grãos de café
+Cultivo: Mirtilo | Preço da Semente: data-sort-value="80"> 80 ouros | Dias para Crescer: 13 dias | Recrescimento: 4 dias | Máximo de Colheitas por Estação: 4 | Preço de Venda: data-sort-value="50"> 50 ouros (x3) | Ouro/Dia: data-sort-value="20.8"> 20,8 ouros
+Cultivo: Milho | Preço da Semente: data-sort-value="150"> 150 ouros | Dias para Crescer: 14 dias | Recrescimento: 4 dias | Máximo de Colheitas por Estação: Verão: 4 | Preço de Venda: data-sort-value="50"> 50 ouros | Ouro/Dia: Verão apenas: ≈ data-sort-value="1.92"> 1,92 ouro
+Verão e Outono : 11 | Verão e Outono : ≈ data-sort-value="7.41"> 7,41 ouros
+Cultivo: Lúpulo | Preço da Semente: data-sort-value="60"> 60 ouros | Dias para Crescer: 11 dias | Recrescimento: 1 dia | Máximo de Colheitas por Estação: 17 | Preço de Venda: data-sort-value="25"> 25 ouros | Ouro/Dia: ≈ data-sort-value="13.52"> 13,52 ouros
+Cultivo: Pimenta quente | Preço da Semente: data-sort-value="40"> 40 ouros | Dias para Crescer: 5 dias | Recrescimento: 3 dias | Máximo de Colheitas por Estação: 8 | Preço de Venda: data-sort-value="40"> 40 ouros | Ouro/Dia: ≈ data-sort-value="10.77"> 10,77 ouros
+Cultivo: Tomate | Preço da Semente: data-sort-value="50"> 50 ouros | Dias para Crescer: 11 dias | Recrescimento: 4 dias | Máximo de Colheitas por Estação: 5 | Preço de Venda: data-sort-value="60"> 60 ouros | Ouro/Dia: ≈ data-sort-value="9.26"> 9,26 ouros
+Cultivo: Grão de café | Preço da Semente: Carrinho de Viagem : data-sort-value="2500"> 2 500 ouros | Dias para Crescer: 10 dias | Recrescimento: 2 dias | Máximo de Colheitas por Estação: Verão: 9 | Preço de Venda: data-sort-value="15"> 15 ouros (x4) | Ouro/Dia: Carrinho de Viagem (2 estações): data-sort-value="-20.74"> -20,74 ouros Grão de café colhido/ Espírito da poeira (1 estação): data-sort-value="20.77"> 20,77 ouros Grão de café colhido/ Espírito da poeira (2 estações): data-sort-value="25.56"> 25,56 ouros
+Primavera e Verão: 23
+Cultivo: Abobrinha de Verão | Preço da Semente: data-sort-value="0"> 0 ouro | Dias para Crescer: 6 dias | Recrescimento: 3 dias | Máximo de Colheitas por Estação: 8 | Preço de Venda: data-sort-value="45"> 45 ouros | Ouro/Dia: ≈ data-sort-value="18"> 18 ouros
+
+TÍTULO: Coleta no verão
+ | Café de jardim | Possui um cheiro bem forte. | Vila Pelicanos | data-sort-value="80" 80 ouros 100 ouros 120 ouros 160 ouros |  | 80 ouros |  | 100 ouros |  | 120 ouros |  | 160 ouros | data-sort-value="10" 25 11 35 15 45 20 65 29 |  | 25 |  | 11 |  | 35 |  | 15 |  | 45 |  | 20 |  | 65 |  | 29 | Sementes de verão Conjunto Recursos de Verão Geléia Vinho
+ | 80 ouros
+ | 100 ouros
+ | 120 ouros
+ | 160 ouros
+ | 25 |  | 11
+ | 35 |  | 15
+ | 45 |  | 20
+ | 65 |  | 29
+ | Uva | Um doce cacho de uvas. | Vila Pelicanos | data-sort-value="80" 80 ouros 100 ouros 120 ouros 160 ouros |  | 80 ouros |  | 100 ouros |  | 120 ouros |  | 160 ouros | data-sort-value="15" 38 17 53 23 68 30 98 44 |  | 38 |  | 17 |  | 53 |  | 23 |  | 68 |  | 30 |  | 98 |  | 44 | Sementes de verão Conjunto Recursos de Verão Vincent (Presente Amado) Geléia Vinho
+ | 80 ouros
+ | 100 ouros
+ | 120 ouros
+ | 160 ouros
+ | 38 |  | 17
+ | 53 |  | 23
+ | 68 |  | 30
+ | 98 |  | 44
+ | Ervilha-de-cheiro | Uma fragrante flor de verão. | Vila Pelicanos | data-sort-value="50" 50 ouros 62 ouros 75 ouros 100 ouros |  | 50 ouros |  | 62 ouros |  | 75 ouros |  | 100 ouros | data-sort-value="0" 0 0 0 0 0 0 0 0 |  | 0 |  | 0 |  | 0 |  | 0 |  | 0 |  | 0 |  | 0 |  | 0 | Sementes de verão Conjunto Recursos de Verão Sandy (Presente Amado)
+ | 50 ouros
+ | 62 ouros
+ | 75 ouros
+ | 100 ouros
+ | 0 |  | 0
+ | 0 |  | 0
+ | 0 |  | 0
+ | 0 |  | 0
+ | Cogumelo vermelho | Um cogumelo pintado geralmente achado em cavernas. | As Minas Bosque Secreto Grande Árvore de Cogumelo | data-sort-value="75" 75 ouros 93 ouros 112 ouros 150 ouros |  | 75 ouros |  | 93 ouros |  | 112 ouros |  | 150 ouros | data-sort-value="-20" −50 0 −70 0 −90 0 −130 0 |  | −50 |  | 0 |  | −70 |  | 0 |  | −90 |  | 0 |  | −130 |  | 0 | Conjunto Tinta Conjunto Recursos Exóticos Elixir da vida
+ | 75 ouros
+ | 93 ouros
+ | 112 ouros
+ | 150 ouros
+ | −50 |  | 0
+ | −70 |  | 0
+ | −90 |  | 0
+ | −130 |  | 0
+ | Broto de samambaia | Os brotinhos são uma especiaria deliciosa. | Bosque Secreto | data-sort-value="90" 90 ouros 112 ouros 135 ouros 180 ouros |  | 90 ouros |  | 112 ouros |  | 135 ouros |  | 180 ouros | data-sort-value="10" 25 11 35 15 45 20 65 29 |  | 25 |  | 11 |  | 35 |  | 15 |  | 45 |  | 20 |  | 65 |  | 29 | Risoto de samambaia Conjunto de Cozinheiro Picles Suco
+ | 90 ouros
+ | 112 ouros
+ | 135 ouros
+ | 180 ouros
+ | 25 |  | 11
+ | 35 |  | 15
+ | 45 |  | 20
+ | 65 |  | 29
+
+TÍTULO: Fertilizante de qualidade
+ | Baiacu | Infla quando ameaçado. | data-sort-value="200" 200 ouros 250 ouros 300 ouros 400 ouros |  | 200 ouros |  | 250 ouros |  | 300 ouros |  | 400 ouros | data-sort-value="250" 250 ouros 312 ouros 375 ouros 500 ouros |  | 250 ouros |  | 312 ouros |  | 375 ouros |  | 500 ouros | data-sort-value="300" 300 ouros 375 ouros 450 ouros 600 ouros |  | 300 ouros |  | 375 ouros |  | 450 ouros |  | 600 ouros | Oceano | 12:00 - 16:00 | Verão | Sol | 3-94 | 80 flutuante | 29 | Conjunto Peixes Especializados Abigail (presente amado) Missão "Pesquisa Aquática"
+ | 200 ouros
+ | 250 ouros
+ | 300 ouros
+ | 400 ouros
+ | 250 ouros
+ | 312 ouros
+ | 375 ouros
+ | 500 ouros
+ | 300 ouros
+ | 375 ouros
+ | 450 ouros
+ | 600 ouros
+ | Atum | Um grande peixe que vive no oceano. | data-sort-value="100" 100 ouros 125 ouros 150 ouros 200 ouros |  | 100 ouros |  | 125 ouros |  | 150 ouros |  | 200 ouros | data-sort-value="125" 125 ouros 156 ouros 187 ouros 250 ouros |  | 125 ouros |  | 156 ouros |  | 187 ouros |  | 250 ouros | data-sort-value="150" 150 ouros 187 ouros 225 ouros 300 ouros |  | 150 ouros |  | 187 ouros |  | 225 ouros |  | 300 ouros | Oceano | 6:00 - 19:00 | Verão Inverno | Qualquer | 30-155 | 70 suave | 26 | Conjunto Peixes de Oceano Taco de peixe
+ | 100 ouros
+ | 125 ouros
+ | 150 ouros
+ | 200 ouros
+ | 125 ouros
+ | 156 ouros
+ | 187 ouros
+ | 250 ouros
+ | 150 ouros
+ | 187 ouros
+ | 225 ouros
+ | 300 ouros
+ | Truta arco-íris | Um peixe de água doce com marcas coloridas. | data-sort-value="65" 65 ouros 81 ouros 97 ouros 130 ouros |  | 65 ouros |  | 81 ouros |  | 97 ouros |  | 130 ouros | data-sort-value="81" 81 ouros 101 ouros 121 ouros 162 ouros |  | 81 ouros |  | 101 ouros |  | 121 ouros |  | 162 ouros | data-sort-value="97" 97 ouros 121 ouros 145 ouros 195 ouros |  | 97 ouros |  | 121 ouros |  | 145 ouros |  | 195 ouros | Rio (Cidade+Floresta) Lago da Montanha | 6:00 - 19:00 | Verão | Sol | 25-66 | 45 misto | 18 | Sopa de truta
+ | 65 ouros
+ | 81 ouros
+ | 97 ouros
+ | 130 ouros
+ | 81 ouros
+ | 101 ouros
+ | 121 ouros
+ | 162 ouros
+ | 97 ouros
+ | 121 ouros
+ | 145 ouros
+ | 195 ouros
+ | Bagre | Um peixe incomum encontrado em correntes. | data-sort-value="200" 200 ouros 250 ouros 300 ouros 400 ouros |  | 200 ouros |  | 250 ouros |  | 300 ouros |  | 400 ouros | data-sort-value="250" 250 ouros 312 ouros 375 ouros 500 ouros |  | 250 ouros |  | 312 ouros |  | 375 ouros |  | 500 ouros | data-sort-value="300" 300 ouros 375 ouros 450 ouros 600 ouros |  | 300 ouros |  | 375 ouros |  | 450 ouros |  | 600 ouros | Rio(Cidade+Floresta) Lago do Bosque Secreto Pântano da bruxa | 6:00 - 00:00 | Primavera Outono ( Primavera & Verão no Lago do Bosque Secreto ) | Chuva | 30-185 | 75 misto | 28 | Conjunto Peixes de Rio Willy (presente amado)
+ | 200 ouros
+ | 250 ouros
+ | 300 ouros
+ | 400 ouros
+ | 250 ouros
+ | 312 ouros
+ | 375 ouros
+ | 500 ouros
+ | 300 ouros
+ | 375 ouros
+ | 450 ouros
+ | 600 ouros
+ | Lúcio | Um peixe de água doce difícil de pegar. | data-sort-value="100" 100 ouros 125 ouros 150 ouros 200 ouros |  | 100 ouros |  | 125 ouros |  | 150 ouros |  | 200 ouros | data-sort-value="125" 125 ouros 156 ouros 187 ouros 250 ouros |  | 125 ouros |  | 156 ouros |  | 187 ouros |  | 250 ouros | data-sort-value="150" 150 ouros 187 ouros 225 ouros 300 ouros |  | 150 ouros |  | 187 ouros |  | 225 ouros |  | 300 ouros | Rio (Cidade+Floresta) Lago da Floresta | Qualquer hora | Verão Inverno | Qualquer | 38-155 | 60 dardo | 23 | 
+ | 100 ouros
+ | 125 ouros
+ | 150 ouros
+ | 200 ouros
+ | 125 ouros
+ | 156 ouros
+ | 187 ouros
+ | 250 ouros
+ | 150 ouros
+ | 187 ouros
+ | 225 ouros
+ | 300 ouros
+ | Peixe-sol | Um peixe muito comum em rios. | data-sort-value="30" 30 ouros 37 ouros 45 ouros 60 ouros |  | 30 ouros |  | 37 ouros |  | 45 ouros |  | 60 ouros | data-sort-value="37" 37 ouros 46 ouros 56 ouros 75 ouros |  | 37 ouros |  | 46 ouros |  | 56 ouros |  | 75 ouros | data-sort-value="45" 45 ouros 55 ouros 67 ouros 90 ouros |  | 45 ouros |  | 55 ouros |  | 67 ouros |  | 90 ouros | Rio(Cidade+Floresta) | 6:00 - 19:00 | Primavera Verão | Sol Vento | 13-41 | 30 misto | 13 | Conjunto Peixes de Rio Peixe cozido
+ | 30 ouros
+ | 37 ouros
+ | 45 ouros
+ | 60 ouros
+ | 37 ouros
+ | 46 ouros
+ | 56 ouros
+ | 75 ouros
+ | 45 ouros
+ | 55 ouros
+ | 67 ouros
+ | 90 ouros
+ | Salmonete | Há muito tempo, este peixe era mantido como animal de estimação. | data-sort-value="75" 75 ouros 93 ouros 112 ouros 150 ouros |  | 75 ouros |  | 93 ouros |  | 112 ouros |  | 150 ouros | data-sort-value="93" 93 ouros 116 ouros 140 ouros 187 ouros |  | 93 ouros |  | 116 ouros |  | 140 ouros |  | 187 ouros | data-sort-value="112" 112 ouros 139 ouros 168 ouros 225 ouros |  | 112 ouros |  | 139 ouros |  | 168 ouros |  | 225 ouros | Oceano | 6:00 - 19:00 | Verão Inverno | Qualquer | 20-58 | 55 suave | 21 | 
+ | 75 ouros
+ | 93 ouros
+ | 112 ouros
+ | 150 ouros
+ | 93 ouros
+ | 116 ouros
+ | 140 ouros
+ | 187 ouros
+ | 112 ouros
+ | 139 ouros
+ | 168 ouros
+ | 225 ouros
+ | Polvo | Uma criatura misteriosa e inteligente. | data-sort-value="150" 150 ouros 187 ouros 225 ouros 300 ouros |  | 150 ouros |  | 187 ouros |  | 225 ouros |  | 300 ouros | data-sort-value="187" 187 ouros 233 ouros 281 ouros 375 ouros |  | 187 ouros |  | 233 ouros |  | 281 ouros |  | 375 ouros | data-sort-value="225" 225 ouros 280 ouros 337 ouros 450 ouros |  | 225 ouros |  | 280 ouros |  | 337 ouros |  | 450 ouros | Oceano | 6:00 - 13:00 | Verão | Qualquer | 30-124 | 95 pesado | 34 | Willy (presente amado)
+ | 150 ouros
+ | 187 ouros
+ | 225 ouros
+ | 300 ouros
+ | 187 ouros
+ | 233 ouros
+ | 281 ouros
+ | 375 ouros
+ | 225 ouros
+ | 280 ouros
+ | 337 ouros
+ | 450 ouros
+ | Cioba | Um peixe popular com uma bonita cor vermelha. | data-sort-value="50" 50 ouros 62 ouros 75 ouros 100 ouros |  | 50 ouros |  | 62 ouros |  | 75 ouros |  | 100 ouros | data-sort-value="62" 62 ouros 77 ouros 93 ouros 125 ouros |  | 62 ouros |  | 77 ouros |  | 93 ouros |  | 125 ouros | data-sort-value="75" 75 ouros 93 ouros 112 ouros 150 ouros |  | 75 ouros |  | 93 ouros |  | 112 ouros |  | 150 ouros | Oceano | 6:00 - 19:00 | Verão Outono Inverno com Totem de chuva | Chuva | 20-66 | 40 misto | 16 | Conjunto Peixes de Oceano
+ | 50 ouros
+ | 62 ouros
+ | 75 ouros
+ | 100 ouros
+ | 62 ouros
+ | 77 ouros
+ | 93 ouros
+ | 125 ouros
+ | 75 ouros
+ | 93 ouros
+ | 112 ouros
+ | 150 ouros
+ | Superpepino | Uma variedade rara e púrpura de pepino-do-mar. | data-sort-value="250" 250 ouros 312 ouros 375 ouros 500 ouros |  | 250 ouros |  | 312 ouros |  | 375 ouros |  | 500 ouros | data-sort-value="312" 312 ouros 390 ouros 468 ouros 625 ouros |  | 312 ouros |  | 390 ouros |  | 468 ouros |  | 625 ouros | data-sort-value="375" 375 ouros 468 ouros 562 ouros 750 ouros |  | 375 ouros |  | 468 ouros |  | 562 ouros |  | 750 ouros | Oceano Oceano da Ilha Gengibre | 18:00 - 2:00 | Verão Outono | Qualquer | 30-94 | 80 pesado | 29 | Feiticeiro (presente amado)
+ | 250 ouros
+ | 312 ouros
+ | 375 ouros
+ | 500 ouros
+ | 312 ouros
+ | 390 ouros
+ | 468 ouros
+ | 625 ouros
+ | 375 ouros
+ | 468 ouros
+ | 562 ouros
+ | 750 ouros
+ | Esturjão | Um antigo peixe de fundo com uma população em queda. As fêmeas podem viver até 150 anos. | data-sort-value="200" 200 ouros 250 ouros 300 ouros 400 ouros |  | 200 ouros |  | 250 ouros |  | 300 ouros |  | 400 ouros | data-sort-value="250" 250 ouros 312 ouros 375 ouros 500 ouros |  | 250 ouros |  | 312 ouros |  | 375 ouros |  | 500 ouros | data-sort-value="300" 300 ouros 375 ouros 450 ouros 600 ouros |  | 300 ouros |  | 375 ouros |  | 450 ouros |  | 600 ouros | Lago da Montanha | 6:00 - 19:00 | Verão Inverno | Qualquer | 30-155 | 78 misto | 29 | Conjunto Peixes de Lago Willy (presente amado)
+ | 200 ouros
+ | 250 ouros
+ | 300 ouros
+ | 400 ouros
+ | 250 ouros
+ | 312 ouros
+ | 375 ouros
+ | 500 ouros
+ | 300 ouros
+ | 375 ouros
+ | 450 ouros
+ | 600 ouros
+ | Tilápia | Um peixe herbívoro que prefere água quente. | data-sort-value="75" 75 ouros 93 ouros 112 ouros 150 ouros |  | 75 ouros |  | 93 ouros |  | 112 ouros |  | 150 ouros | data-sort-value="93" 93 ouros 116 ouros 140 ouros 187 ouros |  | 93 ouros |  | 116 ouros |  | 140 ouros |  | 187 ouros | data-sort-value="112" 112 ouros 139 ouros 168 ouros 225 ouros |  | 112 ouros |  | 139 ouros |  | 168 ouros |  | 225 ouros | Oceano Rios da Ilha Gengibre | 6:00 - 14:00 | Verão Outono | Qualquer | 28-79 | 50 misto | 19 | Conjunto Peixes de Oceano
+ | 75 ouros
+ | 93 ouros
+ | 112 ouros
+ | 150 ouros
+ | 93 ouros
+ | 116 ouros
+ | 140 ouros
+ | 187 ouros
+ | 112 ouros
+ | 139 ouros
+ | 168 ouros
+ | 225 ouros
+ | Dourado | Um carnívoro inclemente com escamas laranjas brilhantes. | data-sort-value="100" 100 ouros 125 ouros 150 ouros 200 ouros |  | 100 ouros |  | 125 ouros |  | 150 ouros |  | 200 ouros | data-sort-value="125" 125 ouros 156 ouros 187 ouros 250 ouros |  | 125 ouros |  | 156 ouros |  | 187 ouros |  | 250 ouros | data-sort-value="150" 150 ouros 187 ouros 225 ouros 300 ouros |  | 150 ouros |  | 187 ouros |  | 225 ouros |  | 300 ouros | Rio (Floresta) | 6:00 - 19:00 | Verão | Qualquer | 61-84 | 78 misto | 29 | 
+ | 100 ouros
+ | 125 ouros
+ | 150 ouros
+ | 200 ouros
+ | 125 ouros
+ | 156 ouros
+ | 187 ouros
+ | 250 ouros
+ | 150 ouros
+ | 187 ouros
+ | 225 ouros
+ | 300 ouros
+ | Linguado | Ele vive no fundo, então os dois olhos estão no topo da cabeça. | data-sort-value="100" 100 ouros 125 ouros 150 ouros 200 ouros |  | 100 ouros |  | 125 ouros |  | 150 ouros |  | 200 ouros | data-sort-value="125" 125 ouros 156 ouros 187 ouros 250 ouros |  | 125 ouros |  | 156 ouros |  | 187 ouros |  | 250 ouros | data-sort-value="150" 150 ouros 187 ouros 225 ouros 300 ouros |  | 150 ouros |  | 187 ouros |  | 225 ouros |  | 300 ouros | Oceano Oceano da Ilha Gengibre | 6:00 - 20:00 | Primavera Verão | Qualquer | 10-43 | 50 pesado | 19 | Pudim de espuma do mar
+ | 100 ouros
+ | 125 ouros
+ | 150 ouros
+ | 200 ouros
+ | 125 ouros
+ | 156 ouros
+ | 187 ouros
+ | 250 ouros
+ | 150 ouros
+ | 187 ouros
+ | 225 ouros
+ | 300 ouros
+ | Alocine | Vive em cardumes em água salgada, mas volta aos rios para se reproduzir. | data-sort-value="60" 60 ouros 75 ouros 90 ouros 120 ouros |  | 60 ouros |  | 75 ouros |  | 90 ouros |  | 120 ouros | data-sort-value="75" 75 ouros 93 ouros 112 ouros 150 ouros |  | 75 ouros |  | 93 ouros |  | 112 ouros |  | 150 ouros | data-sort-value="90" 90 ouros 112 ouros 135 ouros 180 ouros |  | 90 ouros |  | 112 ouros |  | 135 ouros |  | 180 ouros | Rio (Cidade+Floresta) | 9:00 - 2:00 | Primavera Verão Outono | Chuva | 51-124 | 45 suave | 18 | Conjunto Peixes de Rio
+ | 60 ouros
+ | 75 ouros
+ | 90 ouros
+ | 120 ouros
+ | 75 ouros
+ | 93 ouros
+ | 112 ouros
+ | 150 ouros
+ | 90 ouros
+ | 112 ouros
+ | 135 ouros
+ | 180 ouros
+ | Halibute | Um peixe chato que vive no fundo do oceano. | data-sort-value="80" 80 ouros 100 ouros 120 ouros 160 ouros |  | 80 ouros |  | 100 ouros |  | 120 ouros |  | 160 ouros | data-sort-value="100" 100 ouros 125 ouros 150 ouros 200 ouros |  | 100 ouros |  | 125 ouros |  | 150 ouros |  | 200 ouros | data-sort-value="120" 120 ouros 150 ouros 180 ouros 240 ouros |  | 120 ouros |  | 150 ouros |  | 180 ouros |  | 240 ouros | Oceano e lago da montanha | 6:00 - 11:00 19:00 - 2:00 | Primavera Verão Inverno | Qualquer | 25-86 | 50 pesado | 19 | 
+ | 80 ouros
+ | 100 ouros
+ | 120 ouros
+ | 160 ouros
+ | 100 ouros
+ | 125 ouros
+ | 150 ouros
+ | 200 ouros
+ | 120 ouros
+ | 150 ouros
+ | 180 ouros
+ | 240 ouros
+ | Peixe-carmim | Vive nas profundezas do oceano, mas gosta de colocar seus ovos nas águas quentes de verão. | data-sort-value="1500" 1 500 ouros 1 875 ouros 2 250 ouros 3 000 ouros |  | 1 500 ouros |  | 1 875 ouros |  | 2 250 ouros |  | 3 000 ouros | data-sort-value="1875" 1 875 ouros 2 343 ouros 2 812 ouros 3 750 ouros |  | 1 875 ouros |  | 2 343 ouros |  | 2 812 ouros |  | 3 750 ouros | data-sort-value="2250" 2 250 ouros 2 812 ouros 3 375 ouros 4 500 ouros |  | 2 250 ouros |  | 2 812 ouros |  | 3 375 ouros |  | 4 500 ouros | Encontrado no pier leste na Praia . Requer nível 5 de pesca. | Qualquer | Verão | Qualquer | 48-53 | 95 misto | 170 | 
+ | 1 500 ouros
+ | 1 875 ouros
+ | 2 250 ouros
+ | 3 000 ouros
+ | 1 875 ouros
+ | 2 343 ouros
+ | 2 812 ouros
+ | 3 750 ouros
+ | 2 250 ouros
+ | 2 812 ouros
+ | 3 375 ouros
+ | 4 500 ouros
+
+TÍTULO: Praia
+Primavera • Verão • Outono • Inverno
