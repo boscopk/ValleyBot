@@ -10,15 +10,14 @@ from auth.security import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     get_current_active_user
 )
-from db.supabase import (
+from db.neon import (
     create_user, 
     create_oauth_user, 
     get_user_by_email,
     create_user_log,
     update_user_profile,
-    upload_user_avatar,
-    create_user_feedback,
-    create_user_donation
+    create_feedback,
+    create_donation
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])

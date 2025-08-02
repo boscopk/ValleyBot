@@ -3,7 +3,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from models import Message, ChatHistory, UserProfile, ChatRequest, ChatResponse, HistoryResponse
 from auth.security import get_current_active_user
-from db.supabase import (
+from db.neon import (
     create_chat,
     get_user_chats,
     update_chat,

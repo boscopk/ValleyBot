@@ -6,7 +6,7 @@ from passlib.hash import bcrypt
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from db.supabase import get_user_by_id
+from db.neon import get_user_by_id
 
 load_dotenv()
 

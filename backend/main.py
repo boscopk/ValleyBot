@@ -37,7 +37,7 @@ app = FastAPI(
     * **RAG**: Retrieval-Augmented Generation para respostas contextualizadas
     * **FAISS**: Busca vetorial eficiente
     * **OpenAI**: Geração de respostas inteligentes
-    * **Supabase**: Banco de dados e autenticação
+    * **Neon DB**: Banco de dados PostgreSQL serverless
     
     ### Como usar:
     

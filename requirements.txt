@@ -23,7 +23,7 @@ nltk
 sentencepiece
 
 # Banco de dados
-supabase
+asyncpg
 pinecone
 
 # Utilitários

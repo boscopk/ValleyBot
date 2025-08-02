@@ -4,12 +4,8 @@ from datetime import datetime, timedelta
 
 from backend.models import UserProfile, Donation, Feedback
 from backend.auth.security import get_current_active_user
-from backend.db.supabase import (
+from backend.db.neon import (
     get_all_users,
-    get_user_stats,
-    get_all_donations,
-    get_all_feedback,
-    update_feedback_status,
     get_system_stats,
     create_user_log
 )

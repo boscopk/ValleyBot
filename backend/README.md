@@ -25,7 +25,8 @@ backend/
 │   ├── routes.py          # Rotas de chat
 │   └── pipeline.py        # Pipeline de processamento
 ├── db/                    # Módulo de banco de dados
-│   └── supabase.py        # Conexão com Supabase
+│   ├── neon.py            # Conexão com Neon DB
+│   └── supabase.py        # Conexão com Supabase (legado)
 ├── rag/                   # Módulo RAG (novo)
 │   ├── embeddings.py      # Gerenciamento de embeddings
 │   └── history.py         # Gerenciamento de histórico
@@ -61,7 +62,7 @@ backend/
 
 - **FastAPI**: Framework web moderno
 - **Pydantic**: Validação de dados
-- **Supabase**: Banco de dados e autenticação
+- **Neon DB**: Banco de dados PostgreSQL serverless
 - **FAISS**: Busca vetorial
 - **OpenAI**: Geração de respostas
 - **Sentence Transformers**: Embeddings
@@ -132,9 +133,8 @@ A API utiliza modelos Pydantic para validação e documentação automática:
 ### Variáveis de Ambiente
 
 ```env
-# Supabase
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_key
+# Neon DB
+NEON_DATABASE_URL=your_neon_database_url
 
 # OpenAI
 OPENAI_API_KEY=your_openai_key
@@ -149,6 +149,38 @@ DEBUG=true
 ```
 
 ## Migração de Dados
+
+### Migração do Supabase para Neon DB
+
+Se você tem dados no Supabase e quer migrar para Neon DB:
+
+1. **Preparar o ambiente**:
+```bash
+# Configurar a variável de ambiente do Neon DB
+export NEON_DATABASE_URL="postgresql://user:password@host/database"
+```
+
+2. **Inicializar as tabelas**:
+```bash
+cd backend
+python scripts/migrate_to_neon.py --init-only
+```
+
+3. **Importar backup do Supabase**:
+```bash
+# Se você tem um arquivo .gz de backup
+python scripts/migrate_to_neon.py --backup-file backup.sql.gz
+
+# Ou arquivo SQL normal
+python scripts/migrate_to_neon.py --backup-file backup.sql
+```
+
+4. **Verificar a migração**:
+```bash
+python scripts/migrate_to_neon.py --verify
+```
+
+### Migração do Flask
 
 Se você está migrando do Flask, certifique-se de:
 
