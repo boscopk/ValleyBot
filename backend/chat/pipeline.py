@@ -1,18 +1,15 @@
 import os
 import openai
-from sentence_transformers import SentenceTransformer
 from typing import List, Dict, Any
 from dotenv import load_dotenv
-from backend.db.pinecone_db import query_stardew_valley_content
+from rag.embeddings import embeddings_manager
+from rag.history import chat_history_manager
 
 load_dotenv()
 
 # Carregar configurações
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 openai.api_key = OPENAI_API_KEY
-
-# Carregar modelo de embeddings
-model = SentenceTransformer('all-MiniLM-L6-v2')
 
 # Persona do assistente
 ASSISTANT_PERSONA = """Você é um assistente especializado em Stardew Valley, com profundo conhecimento sobre o jogo.
@@ -35,43 +32,28 @@ Suas respostas devem ser:
 Mantenha um tom amigável e positivo, como se fosse um morador experiente de Pelican Town ajudando um novo fazendeiro.
 Sempre formate suas respostas de forma organizada e fácil de ler."""
 
-# Histórico de contexto para a conversa
-context_history = []
-MAX_HISTORY_LENGTH = 10
-
-async def generate_embedding(text: str) -> List[float]:
-    """Gera um embedding para o texto usando o modelo SentenceTransformer"""
-    embedding = model.encode(text)
-    return embedding.tolist()
-
-async def generate_response(user_message: str) -> str:
+async def generate_response(user_message: str, user_id: str = None) -> str:
     """
-    Gera uma resposta para a mensagem do usuário usando RAG com Pinecone
+    Gera uma resposta para a mensagem do usuário usando RAG
     
     Args:
         user_message: Mensagem do usuário
+        user_id: ID do usuário (opcional)
         
     Returns:
         Resposta do assistente
     """
-    global context_history
-    
     try:
-        # Gerar embedding para a mensagem do usuário
-        query_embedding = await generate_embedding(user_message)
+        # Verificar se o sistema está inicializado
+        if not embeddings_manager.is_initialized():
+            return "Sistema não inicializado. Execute o pipeline de RAG primeiro para gerar os embeddings."
         
-        # Buscar chunks relevantes no Pinecone
-        relevant_chunks = await query_stardew_valley_content(query_embedding, top_k=3)
+        # Buscar chunks relevantes
+        relevant_chunks = embeddings_manager.search_similar_chunks(user_message, k=5)
+        context = "\n".join(relevant_chunks)
         
-        # Extrair o conteúdo dos chunks
-        context = "\n".join([chunk["content"] for chunk in relevant_chunks])
-        
-        # Atualizar histórico de contexto
-        context_history.append(user_message)
-        if len(context_history) > MAX_HISTORY_LENGTH:
-            context_history = context_history[-MAX_HISTORY_LENGTH:]
-        
-        conversation_history = "\n".join(context_history)
+        # Obter histórico de contexto
+        conversation_history = chat_history_manager.get_context_history()
         
         # Construir o prompt
         prompt = f"""{ASSISTANT_PERSONA}
@@ -99,16 +81,15 @@ Forneça uma resposta detalhada e útil, incluindo:
             ],
             temperature=0.7,
             max_tokens=800,
-            top_p=0.9,
-            frequency_penalty=0.0,
-            presence_penalty=0.6
+            presence_penalty=0.6,
+            frequency_penalty=0.3
         )
         
         # Extrair a resposta
         assistant_response = response.choices[0].message.content
         
-        # Adicionar a resposta ao histórico
-        context_history.append(assistant_response)
+        # Salvar conversa no histórico
+        chat_history_manager.add_conversation(user_message, assistant_response, user_id)
         
         return assistant_response
     

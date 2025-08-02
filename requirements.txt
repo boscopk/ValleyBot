@@ -1,16 +1,32 @@
-flask
-langchain
-beautifulsoup4
-sentence-transformers
-faiss-cpu
-requests
+# FastAPI e dependências web
+fastapi
+uvicorn[standard]
+python-multipart
 python-dotenv
-sentencepiece
-nltk
-pinecone
-supabase
+
+# Autenticação e segurança
 python-jose[cryptography]
 passlib[bcrypt]
-pydantic
-python-multipart
 email-validator
+
+# Validação de dados
+pydantic
+
+# IA e Machine Learning
+sentence-transformers
+faiss-cpu
+openai
+langchain
+
+# Processamento de texto
+nltk
+sentencepiece
+
+# Banco de dados
+supabase
+pinecone
+
+# Utilitários
+requests
+beautifulsoup4
+numpy

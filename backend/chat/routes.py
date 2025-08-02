@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Body
 from typing import List, Dict, Any, Optional
 from datetime import datetime
-from models import Message, ChatHistory, UserProfile
+from models import Message, ChatHistory, UserProfile, ChatRequest, ChatResponse, HistoryResponse
 from auth.security import get_current_active_user
 from db.supabase import (
     create_chat,
@@ -14,6 +14,7 @@ from db.supabase import (
     create_user_log
 )
 from chat.pipeline import generate_response
+from rag.history import chat_history_manager
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -250,4 +251,29 @@ async def list_chat_messages(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e)
+        )
+
+@router.get("/history", response_model=HistoryResponse)
+async def get_chat_history(
+    limit: int = 10,
+    current_user = Depends(get_current_active_user)
+):
+    """
+    Retorna o histórico de conversas (compatibilidade com Flask)
+    
+    Args:
+        limit: Número máximo de conversas a retornar
+        current_user: Usuário atual
+        
+    Returns:
+        Histórico de conversas
+    """
+    try:
+        user_id = current_user.get("id") if isinstance(current_user, dict) else current_user.id
+        conversations = chat_history_manager.get_recent_conversations(limit, user_id)
+        return {"history": conversations}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao obter histórico: {str(e)}"
         )
