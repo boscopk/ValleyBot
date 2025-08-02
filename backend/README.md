@@ -157,7 +157,7 @@ Se você tem dados no Supabase e quer migrar para Neon DB:
 1. **Preparar o ambiente**:
 ```bash
 # Configurar a variável de ambiente do Neon DB
-export NEON_DATABASE_URL="postgresql://user:password@host/database"
+export NEON_DATABASE_URL="sua_url_de_conexao_neon_db"
 ```
 
 2. **Inicializar as tabelas**:
