@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Body
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from models import Message, ChatHistory, UserProfile
-from auth.security import get_current_active_user
+from auth.security import get_current_active_user, get_current_active_user_optional
 from db.supabase import (
     create_chat,
     get_user_chats,
@@ -20,73 +20,59 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 @router.post("/send", response_model=Dict[str, Any])
 async def send_message(
     message: str = Body(..., embed=True),
-    current_user = Depends(get_current_active_user),
-    chat_id: str = Body(None, embed=True)
+    chat_id: Optional[str] = Body(None, embed=True),
+    current_user: Optional[UserProfile] = Depends(get_current_active_user_optional),
 ):
-    """Envia uma mensagem e obtém resposta do assistente"""
+    """
+    Envia uma mensagem e obtém resposta do assistente.
+    - Visitante (sem token): responde sem persistir nada.
+    - Logado: mantém o fluxo atual (cria/atualiza chat, salva mensagens, estatísticas).
+    """
+    # 1) Sempre geramos a resposta
+    assistant_response = await generate_response(message)
+
+    # 2) Se NÃO estiver autenticado → só retorna a resposta (sem gravar nada)
+    if not current_user:
+        return {
+            "response": assistant_response,
+            "chat_id": None,          # sem sessão persistida
+            "guest": True
+        }
+
+    # 3) Usuário autenticado → seu fluxo atual
     user_id = current_user["id"]
-    
-    # Se não houver chat_id, criar um novo chat
+
     if not chat_id:
         new_chat = await create_chat(
             user_id=user_id,
             title=message[:30] + "..." if len(message) > 30 else message,
-            season="spring",  # Temporada padrão
-            day=1,  # Dia padrão
-            last_message=message
+            season="spring",
+            day=1,
+            last_message=message,
         )
-        
         if not new_chat:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Erro ao criar novo chat"
-            )
-        
+            raise HTTPException(status_code=500, detail="Erro ao criar novo chat")
         chat_id = new_chat["id"]
-        # Incrementar sessões nas estatísticas
         await update_user_stats(user_id, increment_sessions=1)
     else:
-        # Atualizar último chat
         await update_chat(chat_id=chat_id, last_message=message)
-    
-    # Salvar mensagem do usuário
+
     user_message = await create_message(
-        chat_id=chat_id,
-        user_id=user_id,
-        role="user",
-        content=message
+        chat_id=chat_id, user_id=user_id, role="user", content=message
     )
-    
     if not user_message:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro ao salvar mensagem"
-        )
-    
-    # Gerar resposta do assistente
-    assistant_response = await generate_response(message)
-    
-    # Salvar resposta do assistente
+        raise HTTPException(status_code=500, detail="Erro ao salvar mensagem")
+
     assistant_message = await create_message(
-        chat_id=chat_id,
-        user_id=user_id,
-        role="assistant",
-        content=assistant_response
+        chat_id=chat_id, user_id=user_id, role="assistant", content=assistant_response
     )
-    
     if not assistant_message:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro ao salvar resposta do assistente"
-        )
-    
-    # Atualizar estatísticas do usuário
+        raise HTTPException(status_code=500, detail="Erro ao salvar resposta")
+
     await update_user_stats(user_id, increment_messages=2)
-    
-    return {
-        "response": assistant_response,
-        "chat_id": chat_id
-    }
+    await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
+
+    return {"response": assistant_response, "chat_id": chat_id, "guest": False}
 
 @router.get("/history", response_model=List[ChatHistory])
 async def get_chat_history(current_user = Depends(get_current_active_user)):
