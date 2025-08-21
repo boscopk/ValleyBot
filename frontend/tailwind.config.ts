@@ -52,6 +52,14 @@ export default {
 					DEFAULT: 'hsl(var(--card))',
 					foreground: 'hsl(var(--card-foreground))'
 				},
+				'chat-user': {
+					DEFAULT: 'hsl(var(--chat-bubble-user))',
+					foreground: 'hsl(var(--chat-bubble-user-foreground))'
+				},
+				'chat-bot': {
+					DEFAULT: 'hsl(var(--chat-bubble-bot))',
+					foreground: 'hsl(var(--chat-bubble-bot-foreground))'
+				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
 					foreground: 'hsl(var(--sidebar-foreground))',
@@ -63,10 +71,22 @@ export default {
 					ring: 'hsl(var(--sidebar-ring))'
 				}
 			},
+			backgroundImage: {
+				'gradient-farm': 'var(--gradient-farm)',
+				'gradient-harvest': 'var(--gradient-harvest)',
+				'gradient-sky': 'var(--gradient-sky)'
+			},
 			borderRadius: {
 				lg: 'var(--radius)',
 				md: 'calc(var(--radius) - 2px)',
 				sm: 'calc(var(--radius) - 4px)'
+			},
+			boxShadow: {
+				'soft': 'var(--shadow-soft)',
+				'glow': 'var(--shadow-glow)'
+			},
+			transitionTimingFunction: {
+				'smooth': 'var(--transition-smooth)'
 			},
 			keyframes: {
 				'accordion-down': {
