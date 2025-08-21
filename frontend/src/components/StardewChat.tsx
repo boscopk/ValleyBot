@@ -97,24 +97,9 @@ export function StardewChat() {
         className="absolute inset-0 opacity-10 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${farmBackground})` }}
       />
-      
-      {/* Header */}
-      <header className="relative z-10 border-b border-border/50 bg-card/80 backdrop-blur-sm">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gradient-farm rounded-lg shadow-soft">
-              <Sparkles className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-foreground">Assistente Stardew Valley</h1>
-              <p className="text-sm text-muted-foreground">Seu guia especializado para a fazenda</p>
-            </div>
-          </div>
-        </div>
-      </header>
 
       {/* Chat Area */}
-      <div className="flex-1 relative z-10">
+      <div className="flex-1 relative z-10 flex flex-col">
         <ScrollArea className="h-full" ref={scrollAreaRef}>
           <div className="container mx-auto px-4 py-6 max-w-4xl">
             {messages.map((message) => (
