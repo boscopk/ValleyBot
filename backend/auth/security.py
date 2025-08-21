@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from db.supabase import get_user_by_id
+from models import UserProfile
 
 load_dotenv()
 
@@ -17,6 +18,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 # Esquema OAuth2 para autenticação
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verifica se a senha está correta"""
@@ -78,3 +80,21 @@ async def get_current_active_user(current_user = Depends(get_current_user)):
     if not current_user.get("is_active"):
         raise HTTPException(status_code=400, detail="Usuário inativo")
     return current_user
+
+
+async def get_current_active_user_optional(token: str | None = Depends(oauth2_scheme_optional)) -> UserProfile | None:
+    """Retorna o usuário autenticado OU None se não houver/for inválido."""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        if not user_id:
+            return None
+        user = await get_user_by_id(user_id)
+        if not user or not user.get("is_active"):
+            return None
+        return user
+    except JWTError:
+        # Token inválido → trata como visitante
+        return None
