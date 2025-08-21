@@ -3,7 +3,7 @@ import openai
 from sentence_transformers import SentenceTransformer
 from typing import List, Dict, Any
 from dotenv import load_dotenv
-from backend.db.pinecone_db import query_stardew_valley_content
+from db.pinecone_db import query_stardew_valley_content
 
 load_dotenv()
 
