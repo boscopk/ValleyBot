@@ -48,7 +48,7 @@ export function AppSidebar() {
             <Sparkles className="h-5 w-5 text-white" />
           </div>
           <h2 className="font-semibold text-sidebar-foreground group-data-[collapsible=icon]:hidden">
-            Stardew Assistant
+            Valley Bot
           </h2>
         </div>
       </SidebarHeader>
