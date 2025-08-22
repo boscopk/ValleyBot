@@ -136,25 +136,23 @@ def store_stardew_valley_chunk(chunk_id: str, content: str, embedding: List[floa
     }
     return upsert_embeddings([vector])
 
-async def query_stardew_valley_content(query: str, top_k: int = 3):
+async def query_stardew_valley_content(query_embedding: List[float], top_k: int = 3):
     """
-    Consulta o conteúdo relacionado ao Stardew Valley no Pinecone
+    Consulta o conteúdo no Pinecone usando um embedding JÁ GERADO.
+    
+    Args:
+        query_embedding: O vetor de embedding (lista de floats) da consulta.
+        top_k: Número de resultados a retornar.
     """
-    # Gerar embedding para a query
-    query_embedding = model.encode(query).tolist()
-    
-    # Consultar o Pinecone
-    results = index.query(
-        vector=query_embedding,
-        top_k=top_k,
-        include_metadata=True
-    )
-    
-    return results['matches'] if 'matches' in results else []
-
-# Inicializar o índice se necessário
-try:
-    index = ensure_index_exists()
-    print(f"Conexão com Pinecone estabelecida. Índice: {PINECONE_INDEX_NAME}")
-except Exception as e:
-    print(f"Erro ao inicializar Pinecone: {e}")
+    try:
+        # Consultar o Pinecone
+        results = index.query(
+            vector=query_embedding,
+            top_k=top_k,
+            include_metadata=True
+        )
+        return results
+        
+    except Exception as e:
+        print(f"Erro ao consultar o conteúdo do Stardew Valley: {e}")
+        return []
