@@ -47,33 +47,33 @@ async def generate_embedding(text: str) -> List[float]:
 async def generate_response(user_message: str) -> str:
     """
     Gera uma resposta para a mensagem do usuário usando RAG com Pinecone
-    
-    Args:
-        user_message: Mensagem do usuário
-        
-    Returns:
-        Resposta do assistente
     """
     global context_history
     
     try:
-        # Gerar embedding para a mensagem do usuário
+        # 1. Gerar embedding para a mensagem do usuário
         query_embedding = await generate_embedding(user_message)
         
-        # Buscar chunks relevantes no Pinecone
-        relevant_chunks = await query_stardew_valley_content(query_embedding, top_k=3)
+        # 2. Buscar chunks relevantes no Pinecone
+        pinecone_response = await query_stardew_valley_content(query_embedding, top_k=3)
+
+        relevant_chunks = pinecone_response.matches if pinecone_response and hasattr(pinecone_response, 'matches') else []
         
-        # Extrair o conteúdo dos chunks
-        context = "\n".join([chunk["content"] for chunk in relevant_chunks])
+        # O resto do código permanece igual
+        context_list = [
+            chunk.get("metadata", {}).get("content", "")
+            for chunk in relevant_chunks
+        ]
+        context = "\n".join(context_list)
         
-        # Atualizar histórico de contexto
+        # 3. Atualizar histórico de contexto
         context_history.append(user_message)
         if len(context_history) > MAX_HISTORY_LENGTH:
             context_history = context_history[-MAX_HISTORY_LENGTH:]
         
         conversation_history = "\n".join(context_history)
         
-        # Construir o prompt
+        # 4. Construir o prompt
         prompt = f"""{ASSISTANT_PERSONA}
 
 Informações relevantes do jogo:
@@ -90,7 +90,7 @@ Forneça uma resposta detalhada e útil, incluindo:
 3. Exemplos específicos do jogo
 4. Sugestões relacionadas (se apropriado)"""
         
-        # Gerar resposta com OpenAI
+        # 5. Gerar resposta com OpenAI
         response = openai.ChatCompletion.create(
             model="gpt-3.5-turbo",
             messages=[
@@ -104,7 +104,7 @@ Forneça uma resposta detalhada e útil, incluindo:
             presence_penalty=0.6
         )
         
-        # Extrair a resposta
+        # 6. Extrair e retornar a resposta
         assistant_response = response.choices[0].message.content
         
         # Adicionar a resposta ao histórico
