@@ -1,4 +1,4 @@
-venv
+.venv
 *.env
 create_qa_data.py
 fine_tune_mt5.py
