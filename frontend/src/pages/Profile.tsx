@@ -1,12 +1,24 @@
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { User, MessageSquare, Trophy, Clock, Star, Heart } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/contexts/AuthContext";
+import { 
+  User, 
+  Calendar, 
+  MessageSquare, 
+  Trophy, 
+  Star,
+  Clock,
+  Zap,
+  Target,
+  Mail,
+  Heart
+} from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
 
-export default function Profile() {
+const Profile = () => {
+  const { user } = useAuth();
+
   const mockStats = {
     conversas: 127,
     tempoTotal: "24h 35m",
@@ -28,22 +40,30 @@ export default function Profile() {
         style={{ backgroundImage: `url(${farmBackground})` }}
       />
       
-      <div className="relative z-10 container mx-auto px-4 py-8 max-w-4xl">
-        {/* Profile Header */}
-        <Card className="mb-8 bg-card/90 backdrop-blur-sm border-border/50">
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-6">
-              <Avatar className="h-20 w-20">
-                <AvatarImage src="" alt="Fazendeiro" />
-                <AvatarFallback className="bg-gradient-farm text-white text-2xl">F</AvatarFallback>
+      <div className="max-w-4xl mx-auto p-6 space-y-6 relative z-10">
+        {/* Header do Perfil */}
+        <Card className="bg-gradient-harvest border-accent/20">
+          <CardHeader className="text-center">
+            <div className="flex flex-col items-center space-y-4">
+              <Avatar className="w-24 h-24 border-4 border-accent">
+                <AvatarImage src={user?.avatar_url} alt="Avatar do usuário" />
+                <AvatarFallback className="text-lg font-bold bg-primary text-primary-foreground">
+                  {user?.username?.charAt(0).toUpperCase() || 'U'}
+                </AvatarFallback>
               </Avatar>
-              <div className="flex-1">
-                <CardTitle className="text-2xl">Fazendeiro</CardTitle>
-                <CardDescription className="text-base mt-1">
-                  Especialista em Stardew Valley
-                </CardDescription>
-                <Badge variant="secondary" className="mt-2 bg-gradient-farm text-white">
-                  {mockStats.nivel}
+              
+              <div className="space-y-2">
+                <CardTitle className="text-2xl text-foreground">{user?.username}</CardTitle>
+                <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                  <Mail className="w-4 h-4" />
+                  <span>{user?.email}</span>
+                </div>
+                <p className="text-muted-foreground">
+                  Membro desde {user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
+                </p>
+                <Badge variant="secondary" className="bg-accent text-accent-foreground">
+                  <Star className="w-3 h-3 mr-1" />
+                  {user?.is_admin ? 'Administrador' : 'Fazendeiro'}
                 </Badge>
               </div>
             </div>
@@ -51,7 +71,7 @@ export default function Profile() {
         </Card>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card className="bg-card/90 backdrop-blur-sm border-border/50">
             <CardContent className="p-6 text-center">
               <MessageSquare className="h-8 w-8 mx-auto text-primary mb-2" />
@@ -78,7 +98,7 @@ export default function Profile() {
         </div>
 
         {/* Topics */}
-        <Card className="mb-8 bg-card/90 backdrop-blur-sm border-border/50">
+        <Card className="bg-card/90 backdrop-blur-sm border-border/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Heart className="h-5 w-5 text-primary" />
@@ -107,9 +127,6 @@ export default function Profile() {
               <Trophy className="h-5 w-5 text-primary" />
               Conquistas
             </CardTitle>
-            <CardDescription>
-              Seu progresso como fazendeiro digital
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4">
@@ -139,4 +156,6 @@ export default function Profile() {
       </div>
     </div>
   );
-}
+};
+
+export default Profile;
