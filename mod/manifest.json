@@ -1,0 +1,9 @@
+{
+  "Name": "Stardew Agent Mod",
+  "Author": "Leonardo Koga",
+  "Version": "1.0.0",
+  "Description": "Envia o inventário do jogador para uma API local e exibe a resposta no chat.",
+  "UniqueID": "leleo.StardewAgent",
+  "EntryDll": "StardewAgentMod.dll",
+  "MinimumApiVersion": "4.3.0"
+}

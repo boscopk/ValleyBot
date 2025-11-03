@@ -4,3 +4,23 @@ create_qa_data.py
 fine_tune_mt5.py
 node_modules
 __pycache__/
+
+# === Visual Studio / C# ===
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.exe
+*.dll
+*.cache
+*.log
+
+# === Build output ===
+*.pdb
+*.tmp
+*.bak
+
+# === Sistema ===
+.DS_Store
+Thumbs.db
