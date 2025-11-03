@@ -8,6 +8,9 @@ from chat.routes import router as chat_router
 # Carregar variáveis de ambiente
 load_dotenv()
 
+_token = (os.getenv("MOD_API_TOKEN") or "")
+print(f"[BOOT] MOD_API_TOKEN carregado? {'SIM' if _token else 'NAO'} (len={len(_token)})")
+
 # Configurações
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "t")
 CORS_ENABLED = os.getenv("CORS_ENABLED", "True").lower() in ("true", "1", "t")
@@ -24,7 +27,7 @@ app = FastAPI(
 if CORS_ENABLED:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Em produção, especifique os domínios permitidos
+        allow_origins=["*"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

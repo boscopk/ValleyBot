@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Body
+import os
+from fastapi import APIRouter, Depends, HTTPException, status, Body, Header
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from models import Message, ChatHistory, UserProfile
@@ -14,8 +15,12 @@ from db.supabase import (
     create_user_log
 )
 from chat.pipeline import generate_response
+from chat.schemas_ingame import InGameChatRequest, InGameChatResponse
+from chat.service import answer
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+MOD_API_TOKEN = os.getenv("MOD_API_TOKEN")
 
 @router.post("/send", response_model=Dict[str, Any])
 async def send_message(
@@ -237,3 +242,27 @@ async def list_chat_messages(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e)
         )
+
+
+@router.post("/ingame")
+async def chat_ingame(
+    payload: Dict[str, Any] = Body(...),
+    x_game_token: Optional[str] = Header(default=None),
+):
+    if MOD_API_TOKEN and x_game_token != MOD_API_TOKEN:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    msg = (payload.get("message") or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Campo 'message' obrigatório.")
+
+    game = payload.get("player") or {}
+    prefixo = (
+        f"[Contexto do jogo]\n"
+        f"Jogador: {game.get('name')}\n"
+        f"Local: {game.get('location')} | Estação: {game.get('season')} | Clima: {game.get('weather')}\n"
+        f"Dia/Ano: {game.get('day')}/{game.get('year')}\n\n"
+    ) if game else ""
+
+    reply = await generate_response(f"{prefixo}Pergunta: {msg}")
+    return {"response": reply}

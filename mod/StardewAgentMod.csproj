@@ -1,0 +1,54 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+
+    <AssemblyName>StardewAgentMod</AssemblyName>
+    <RootNamespace>StardewAgentMod</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+  <!-- ✅ Referências principais -->
+  <ItemGroup>
+	  <Reference Include="HarmonyLib">
+		  <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley\smapi-internal\0Harmony.dll</HintPath>
+		  <Private>false</Private>
+	  </Reference>
+	  
+	  <Reference Include="SMAPI.Toolkit.CoreInterfaces">
+		  <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley\smapi-internal\SMAPI.Toolkit.CoreInterfaces.dll</HintPath>
+		  <Private>false</Private>
+	  </Reference>
+
+	  <Reference Include="Stardew Valley">
+      <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley\Stardew Valley.dll</HintPath>
+    </Reference>
+
+    <Reference Include="StardewModdingAPI">
+      <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley\StardewModdingAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <Reference Include="MonoGame.Framework">
+      <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley\MonoGame.Framework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- ✅ Copia automática do mod pra pasta do Stardew -->
+  <Target Name="PostBuild" AfterTargets="Build">
+    <PropertyGroup>
+      <ModPath>C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley\Mods\StardewAgentMod</ModPath>
+    </PropertyGroup>
+
+    <Message Text="🚀 Copiando build para: $(ModPath)" Importance="High" />
+    <MakeDir Directories="$(ModPath)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModPath)" />
+    <Copy SourceFiles="$(ProjectDir)manifest.json" DestinationFolder="$(ModPath)" />
+  </Target>
+
+</Project>
