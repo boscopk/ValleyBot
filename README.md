@@ -44,10 +44,16 @@ Docs interativas da API: http://localhost:5000/docs
 
 ## Ingestão da base de conhecimento
 
+Enumera **todas** as páginas de conteúdo da [Stardew Valley Wiki PT](https://pt.stardewvalleywiki.com)
+pela MediaWiki API, faz *wipe* total do índice Pinecone e reconstrói do zero.
+
 ```bash
-python -m backend.ingest            # reconstrói a base no Pinecone (wiki PT + fallback EN + fórum)
-python -m backend.ingest --dry-run  # só baixa e chunka, salva em backend/data/ pra revisar
+python -m backend.ingest                       # rebuild completo (pede confirmação do wipe)
+python -m backend.ingest --dry-run --limit 30  # baixa/limpa/chunka 30 páginas em backend/data/ingest_preview/ pra revisar
+python -m backend.ingest --help                # todas as opções
 ```
+
+> Fórum oficial e fallback da wiki EN ainda não entram nesta etapa.
 
 ## Estrutura
 
@@ -57,8 +63,8 @@ python -m backend.ingest --dry-run  # só baixa e chunka, salva em backend/data/
 | `backend/chat/` | rotas de chat + pipeline de RAG |
 | `backend/auth/` | autenticação (Supabase Auth) |
 | `backend/db/` | clientes Pinecone e Supabase |
-| `backend/scripts/` | scripts de scraping/ingestão |
-| `parked/` | código congelado (mod de jogo) |
+| `backend/ingest/` | ingestão da wiki PT → Pinecone (`python -m backend.ingest`) |
+| `parked/` | código congelado (mod de jogo + scripts de ingestão antigos) |
 
 ## Licença
 
