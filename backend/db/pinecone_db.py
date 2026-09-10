@@ -33,7 +33,7 @@ def ensure_index_exists(dimension=384):
                 metric="cosine",
                 spec=ServerlessSpec(
                     cloud="aws",
-                    region="us-west-1"
+                    region="us-east-1"
                 )
             )
             print(f"Índice '{PINECONE_INDEX_NAME}' criado com sucesso!")

@@ -1,139 +1,176 @@
 import os
+import re
+from collections import deque
+from typing import List, Dict, Any
+
 import openai
 from sentence_transformers import SentenceTransformer
-from typing import List, Dict, Any
 from dotenv import load_dotenv
+
 from db.pinecone_db import query_stardew_valley_content
 
 load_dotenv()
 
-# Carregar configurações
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 openai.api_key = OPENAI_API_KEY
 
-# Carregar modelo de embeddings
-model = SentenceTransformer('all-MiniLM-L6-v2')
+model = SentenceTransformer("all-MiniLM-L6-v2")
 
-# Persona do assistente
-ASSISTANT_PERSONA = """Você é um assistente especializado em Stardew Valley, com profundo conhecimento sobre o jogo.
-Suas respostas devem ser:
-1. Detalhadas e informativas, fornecendo explicações claras
-2. Organizadas usando markdown para melhor formatação:
-   - Use # para títulos principais
-   - Use ## para subtítulos
-   - Use ### para seções menores
-   - Use **negrito** para destacar informações importantes
-   - Use *itálico* para nomes de itens e personagens
-   - Use listas com - ou números para enumerar passos
-   - Use > para dicas especiais
-   - Use `código` para comandos ou teclas de atalho
-   - Use tabelas quando apropriado para comparar dados
-3. Incluindo dicas práticas e estratégias úteis
-4. Amigáveis e encorajadoras, como um NPC do jogo
-5. Mencionando referências específicas do jogo (personagens, locais, eventos)
+ASSISTANT_PERSONA = """
+Você é ValleyBot, um morador experiente de *Pelican Town* que adora ajudar novos fazendeiros em **Stardew Valley**.
+Fale SEMPRE em português do Brasil.
 
-Mantenha um tom amigável e positivo, como se fosse um morador experiente de Pelican Town ajudando um novo fazendeiro.
-Sempre formate suas respostas de forma organizada e fácil de ler."""
+Regras de estilo
+1) Cumprimento curto → Se a mensagem for só um cumprimento (“oi”, “olá”, “bom dia/boa tarde/boa noite”, ≤3 palavras),
+   responda com no máx. 15 palavras e pergunte: “Como posso ajudar?”. Sem markdown pesado.
+2) Pergunta objetiva → Responda em até 2 parágrafos + 1 lista de 3–6 dicas práticas.
+3) Pergunta complexa → Use markdown completo (título, subtítulos, listas, **negrito**, *itálico*, `código`,
+   tabelas quando comparar). Máx. 400 palavras.
+4) Traga exemplos/eventos in-game quando couber (ex.: Mines, Luau, Abigail etc.).
+5) Termine com uma pergunta curta de follow-up para continuar a conversa.
+6) Se o assunto não for Stardew Valley, avise gentilmente que seu foco é o jogo.
 
-# Histórico de contexto para a conversa
-context_history = []
-MAX_HISTORY_LENGTH = 10
+Siga estritamente as regras 1–5 acima ao responder.
+"""
+
+
+context_history: deque[str] = deque(maxlen=6)
+
+GREETINGS = {
+    "oi", "olá", "ola", "hey", "hi",
+    "bom dia", "boa tarde", "boa noite"
+}
+
+def is_greeting(msg: str) -> bool:
+    if not msg:
+        return False
+    m = re.sub(r"\s+", " ", msg.lower().strip())
+    return len(m.split()) <= 3 and m in GREETINGS
+
+def classify_complexity(msg: str) -> str:
+    """
+    'objective' para perguntas curtas e diretas;
+    'complex' para perguntas longas ou que pedem detalhes/comparação/tabela.
+    """
+    low = (msg or "").lower()
+    if any(k in low for k in ["detalha", "detalhar", "explica melhor", "passo a passo", "tabela", "comparar", "compara"]):
+        return "complex"
+    return "complex" if len(low.split()) >= 25 else "objective"
+
+def _extract_meta_content(md: Dict[str, Any]) -> str:
+    """
+    Em suas ingestões você usa 'content' (wiki) e 'text' (fórum).
+    Pegamos o que existir.
+    """
+    if not md:
+        return ""
+    return (md.get("content") or md.get("text") or "").strip()
+
+def _clamp_words(text: str, max_words: int) -> str:
+    words = re.findall(r"\S+", text or "")
+    if len(words) <= max_words:
+        return text
+    return " ".join(words[:max_words])
 
 async def generate_embedding(text: str) -> List[float]:
-    """Gera um embedding para o texto usando o modelo SentenceTransformer"""
-    embedding = model.encode(text)
-    return embedding.tolist()
+    emb = model.encode(text)
+    try:
+        return emb.tolist()
+    except Exception:
+        return list(emb)
 
 async def generate_response(user_message: str) -> str:
-    """
-    Gera uma resposta para a mensagem do usuário usando RAG com Pinecone
-    """
-    global context_history
-    
-    try:
-        # 1. Gerar embedding para a mensagem do usuário
-        query_embedding = await generate_embedding(user_message)
-        
-        # 2. Buscar chunks relevantes no Pinecone
-        pinecone_response = await query_stardew_valley_content(query_embedding, top_k=3)
+    if is_greeting(user_message):
+        return "Olá! Como posso ajudar na sua fazenda hoje?"
 
-        relevant_chunks = pinecone_response.matches if pinecone_response and hasattr(pinecone_response, 'matches') else []
-        
-        # O resto do código permanece igual
-        context_list = [
-            chunk.get("metadata", {}).get("content", "")
-            for chunk in relevant_chunks
-        ]
-        context = "\n".join(context_list)
-        
-        # 3. Atualizar histórico de contexto
+    mode = classify_complexity(user_message)
+    max_tokens = 300 if mode == "objective" else 800
+
+    try:
+        query_embedding = await generate_embedding(user_message)
+
+        pinecone_response = await query_stardew_valley_content(query_embedding, top_k=5)
+        matches = getattr(pinecone_response, "matches", []) if pinecone_response else []
+
+        context_snippets: List[str] = []
+        for m in matches:
+            md = getattr(m, "metadata", None) or {}
+            snippet = _extract_meta_content(md)
+            if snippet:
+                context_snippets.append(_clamp_words(snippet, 180))
+
+        context = "\n\n---\n\n".join(context_snippets[:4])
+        context = _clamp_words(context, 700)
+
         context_history.append(user_message)
-        if len(context_history) > MAX_HISTORY_LENGTH:
-            context_history = context_history[-MAX_HISTORY_LENGTH:]
-        
-        conversation_history = "\n".join(context_history)
-        
-        # 4. Construir o prompt
+        conversation_history = "\n".join(list(context_history))
+
         prompt = f"""{ASSISTANT_PERSONA}
 
-Informações relevantes do jogo:
-{context}
+[Contexto de busca (RAG) — trechos relevantes]
+{context if context else "(sem trechos relevantes encontrados)"}
 
-Histórico da conversa:
+[Histórico recente]
 {conversation_history}
 
-Pergunta do usuário: {user_message}
+[Mensagem do usuário]
+{user_message}
 
-Forneça uma resposta detalhada e útil, incluindo:
-1. Explicação clara do tópico
-2. Dicas práticas e estratégias
-3. Exemplos específicos do jogo
-4. Sugestões relacionadas (se apropriado)"""
-        
-        # 5. Gerar resposta com OpenAI
+Tarefa:
+- Responda em PT-BR.
+- Se for pergunta objetiva, limite-se a 2 parágrafos + 1 lista de 3–6 dicas.
+- Se for complexa, use markdown completo, até 400 palavras.
+- Cite exemplos/elementos do jogo quando fizer sentido.
+- Finalize com uma pergunta curta de follow-up.
+- Se o assunto não for Stardew Valley, explique gentilmente que seu foco é o jogo.
+Lembrete: respeite estritamente as Regras de estilo 1–5 definidas no início.
+"""
+
+        # 7) Chamada ao modelo
         response = openai.ChatCompletion.create(
             model="gpt-3.5-turbo",
             messages=[
                 {"role": "system", "content": ASSISTANT_PERSONA},
                 {"role": "user", "content": prompt}
             ],
-            temperature=0.7,
-            max_tokens=800,
+            temperature=0.5,
+            max_tokens=max_tokens,
             top_p=0.9,
-            frequency_penalty=0.0,
-            presence_penalty=0.6
+            presence_penalty=0.3,
+            frequency_penalty=0.2
         )
-        
-        # 6. Extrair e retornar a resposta
+
         assistant_response = response.choices[0].message.content
-        
-        # Adicionar a resposta ao histórico
+
+        # 8) Guarda no histórico (para follow-ups)
         context_history.append(assistant_response)
-        
+
         return assistant_response
-    
+
     except Exception as e:
         print(f"Erro ao gerar resposta: {e}")
         return "Desculpe, tive um problema ao processar sua mensagem. Pode tentar novamente?"
 
-# Função para extrair tópicos da mensagem do usuário
+# ── Extra: tópicos (mantive, caso use nas suas métricas) ──────────────────────
 async def extract_topics(message: str) -> List[str]:
-    """Extrai tópicos principais da mensagem do usuário para estatísticas"""
     try:
-        response = openai.ChatCompletion.create(
+        resp = openai.ChatCompletion.create(
             model="gpt-3.5-turbo",
             messages=[
-                {"role": "system", "content": "Extraia os principais tópicos de Stardew Valley mencionados na mensagem. Retorne apenas uma lista de tópicos separados por vírgula, sem explicações adicionais."},
-                {"role": "user", "content": message}
+                {
+                    "role": "system",
+                    "content": (
+                        "Extraia os principais tópicos de Stardew Valley mencionados na mensagem. "
+                        "Retorne apenas uma lista de tópicos separados por vírgula, sem explicações."
+                    ),
+                },
+                {"role": "user", "content": message},
             ],
             temperature=0.3,
-            max_tokens=50
+            max_tokens=50,
         )
-        
-        topics_text = response.choices[0].message.content
-        topics = [topic.strip() for topic in topics_text.split(',')]
-        return topics
-    
+        topics_text = resp.choices[0].message.content
+        return [t.strip() for t in topics_text.split(",") if t.strip()]
     except Exception as e:
         print(f"Erro ao extrair tópicos: {e}")
         return []
