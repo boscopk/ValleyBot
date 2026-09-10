@@ -1,26 +1,23 @@
-from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field, HttpUrl
-from typing import List, Optional, Dict, Any
-import uuid
-from fastapi import UploadFile as FastAPIUploadFile
+"""Modelos Pydantic da API.
 
-# Modelos para autenticação e usuários
+Autenticação (signup/login/OAuth) é do Supabase Auth no front — por isso não há
+modelos de credencial/token aqui. Estes modelos descrevem só o que entra e sai
+dos endpoints já autenticados + o chat público.
+"""
+from datetime import datetime
+from typing import Optional
+
+from fastapi import UploadFile as FastAPIUploadFile
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+
+# --------------------------------------------------------------------------- #
+# Usuário / perfil
+# --------------------------------------------------------------------------- #
 class UserBase(BaseModel):
     email: EmailStr
     username: str
-    
-class UserCreate(UserBase):
-    password: str
-    
-class UserLogin(BaseModel):
-    email: EmailStr
-    password: str
-    
-class UserOAuth(UserBase):
-    provider: str
-    provider_user_id: str
-    avatar_url: Optional[HttpUrl] = None
-    
+
+
 class UserProfile(UserBase):
     id: str
     created_at: datetime
@@ -31,115 +28,158 @@ class UserProfile(UserBase):
     last_login: Optional[datetime] = None
     total_messages: int = 0
     total_sessions: int = 0
-    
-    class Config:
-        from_attributes = True
-        
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class UserProfileUpdate(BaseModel):
     username: Optional[str] = None
     avatar_url: Optional[HttpUrl] = None
     bio: Optional[str] = None
-    
-class UserDB(UserBase):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    is_active: bool = True
-    is_admin: bool = False
-    provider: Optional[str] = None
-    provider_user_id: Optional[str] = None
-    avatar_url: Optional[HttpUrl] = None
-    bio: Optional[str] = None
-    last_login: Optional[datetime] = None
-    
-    class Config:
-        from_attributes = True
 
-# Modelos para mensagens e histórico de chat
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"username": "abby_fan", "bio": "Fazendeiro de primeira viagem."}
+        }
+    )
+
+
+class MeResponse(BaseModel):
+    """Retorno de `GET /auth/me` — claims do Supabase + perfil da app."""
+
+    id: str
+    email: Optional[EmailStr] = None
+    username: Optional[str] = None
+    avatar_url: Optional[str] = None
+    bio: Optional[str] = None
+    is_admin: bool = False
+    is_active: bool = True
+    created_at: Optional[datetime] = None
+
+
+class AvatarResponse(BaseModel):
+    avatar_url: str
+
+
+# --------------------------------------------------------------------------- #
+# Chat
+# --------------------------------------------------------------------------- #
 class Message(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    id: str
     chat_id: str
     user_id: str
-    role: str  # "user" ou "assistant"
+    role: str  # "user" | "assistant"
     content: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        from_attributes = True
+    timestamp: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 class ChatHistory(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    id: str
     user_id: str
     title: str
     season: str
     day: int
     last_message: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        from_attributes = True
+    created_at: datetime
+    updated_at: datetime
 
-# Modelos para tokens e autenticação
-class Token(BaseModel):
-    access_token: str
-    token_type: str
-    
-class TokenData(BaseModel):
-    user_id: Optional[str] = None
-    
-# Modelos para vetores e embeddings
-class EmbeddingVector(BaseModel):
-    id: str
-    content: str
-    embedding: List[float]
-    metadata: Dict[str, Any]
-    
-# Modelos para logs e estatísticas
-class UserLog(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    user_id: str
-    action: str
-    details: Optional[Dict[str, Any]] = None
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-class UserStats(BaseModel):
-    user_id: str
-    total_messages: int = 0
-    total_sessions: int = 0
-    favorite_topics: Dict[str, int] = {}
-    last_active: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        from_attributes = True
 
-# Modelos para feedback e doações
+class ChatSendRequest(BaseModel):
+    message: str = Field(..., min_length=1, description="Mensagem do usuário.")
+    chat_id: Optional[str] = Field(
+        None, description="Só para usuário logado: continua um chat existente."
+    )
+    history: Optional[list[dict]] = Field(
+        None,
+        description=(
+            "Só para visitante: contexto da conversa como lista de "
+            "`{role, content}` (o backend não persiste nada de visitante)."
+        ),
+    )
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"message": "Quais os melhores presentes pra Abigail?"}
+        }
+    )
+
+
+class ChatSendResponse(BaseModel):
+    response: str
+    chat_id: Optional[str] = None
+    guest: bool
+
+
+# --------------------------------------------------------------------------- #
+# Feedback / doações
+# --------------------------------------------------------------------------- #
 class Feedback(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    user_id: str
+    id: Optional[str] = None
+    user_id: Optional[str] = None
     content: str
-    type: str  # 'bug', 'feature', 'general'
-    status: str = 'pending'  # 'pending', 'in_progress', 'resolved'
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        from_attributes = True
+    type: str = Field(..., description="'bug' | 'feature' | 'general'")
+    title: Optional[str] = None
+    status: str = "pending"  # 'pending' | 'in_progress' | 'resolved'
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "type": "bug",
+                "title": "Resposta cortada",
+                "content": "A resposta parou no meio quando perguntei sobre pesca.",
+            }
+        },
+    )
+
 
 class Donation(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    user_id: str
-    amount: float
-    currency: str = 'BRL'
-    status: str  # 'pending', 'completed', 'failed'
+    id: Optional[str] = None
+    user_id: Optional[str] = None
+    type_id: Optional[str] = None
+    amount: float = Field(..., gt=0)
+    currency: str = "BRL"
+    status: str = "pending"  # 'pending' | 'completed' | 'failed'
     payment_method: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        from_attributes = True
+    created_at: Optional[datetime] = None
 
-# Alias para UploadFile do FastAPI
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {"amount": 15.0, "payment_method": "pix"}
+        },
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Admin / infra
+# --------------------------------------------------------------------------- #
+class SystemStats(BaseModel):
+    total_users: int = 0
+    total_chats: int = 0
+    total_messages: int = 0
+
+
+class FeedbackUpdateResponse(BaseModel):
+    status: str
+    feedback_id: str
+
+
+class HealthResponse(BaseModel):
+    status: str
+
+
+class RootResponse(BaseModel):
+    message: str
+    version: str
+    docs: str
+
+
+# Alias usado nas rotas de upload.
 UploadFile = FastAPIUploadFile

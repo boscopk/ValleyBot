@@ -1,3 +1,4 @@
+"""Rotas administrativas. Exigem usuário logado **e** `is_admin` no perfil."""
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -11,9 +12,17 @@ from backend.db.supabase import (
     get_system_stats,
     update_feedback_status,
 )
-from backend.models import Donation, Feedback
+from backend.models import (
+    Donation,
+    Feedback,
+    FeedbackUpdateResponse,
+    SystemStats,
+    UserProfile,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+_403 = {status.HTTP_403_FORBIDDEN: {"description": "Usuário não é administrador"}}
 
 
 async def get_current_admin_user(current_user: dict = Depends(get_current_active_user)) -> dict:
@@ -24,24 +33,44 @@ async def get_current_admin_user(current_user: dict = Depends(get_current_active
     return current_user
 
 
-@router.get("/users")
+@router.get(
+    "/users",
+    response_model=List[UserProfile],
+    summary="Lista os perfis de usuário (paginado)",
+    responses=_403,
+)
 async def list_users(admin: dict = Depends(get_current_admin_user), skip: int = 0, limit: int = 100):
     return await get_all_users(skip, limit)
 
 
-@router.get("/stats")
+@router.get(
+    "/stats",
+    response_model=SystemStats,
+    summary="Contadores do sistema",
+    responses=_403,
+)
 async def get_stats(admin: dict = Depends(get_current_admin_user)):
     return await get_system_stats()
 
 
-@router.get("/donations", response_model=List[Donation])
+@router.get(
+    "/donations",
+    response_model=List[Donation],
+    summary="Lista as doações (paginado)",
+    responses=_403,
+)
 async def list_donations(
     admin: dict = Depends(get_current_admin_user), skip: int = 0, limit: int = 100
 ):
     return await get_all_donations(skip, limit)
 
 
-@router.get("/feedback", response_model=List[Feedback])
+@router.get(
+    "/feedback",
+    response_model=List[Feedback],
+    summary="Lista os feedbacks (filtro opcional por status)",
+    responses=_403,
+)
 async def list_feedback(
     admin: dict = Depends(get_current_admin_user),
     status: Optional[str] = None,
@@ -51,7 +80,12 @@ async def list_feedback(
     return await get_all_feedback(status, skip, limit)
 
 
-@router.put("/feedback/{feedback_id}")
+@router.put(
+    "/feedback/{feedback_id}",
+    response_model=FeedbackUpdateResponse,
+    summary="Muda o status de um feedback",
+    responses=_403,
+)
 async def update_feedback(
     feedback_id: str, status: str, admin: dict = Depends(get_current_admin_user)
 ):

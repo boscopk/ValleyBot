@@ -2,7 +2,10 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
 
-from backend.auth.security import get_current_active_user, get_current_active_user_optional
+from backend.auth.security import (
+    get_current_active_user,
+    get_current_active_user_optional,
+)
 from backend.chat.pipeline import generate_response
 from backend.config import settings
 from backend.db.supabase import (
@@ -15,38 +18,49 @@ from backend.db.supabase import (
     update_chat,
     update_user_stats,
 )
-from backend.models import ChatHistory, Message, UserProfile
+from backend.models import ChatHistory, ChatSendRequest, ChatSendResponse, Message
 from backend.rate_limit import enforce_guest_chat_limit
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
+_GUEST_429 = {
+    status.HTTP_429_TOO_MANY_REQUESTS: {
+        "description": "Rate limit de visitante atingido. Header `Retry-After` indica os segundos."
+    }
+}
 
-@router.post("/send", response_model=Dict[str, Any])
+
+@router.post(
+    "/send",
+    response_model=ChatSendResponse,
+    summary="Envia uma mensagem e recebe a resposta do assistente",
+    description=(
+        "**Visitante** (sem `Authorization`): responde sem persistir nada, sujeito a "
+        "rate limit por IP. O front pode mandar `history` para dar contexto.\n\n"
+        "**Logado** (`Authorization: Bearer <token do Supabase>`): cria/atualiza o "
+        "chat, salva as mensagens e as estatísticas; o histórico vem do banco e "
+        "`chat_id` continua uma conversa existente."
+    ),
+    responses=_GUEST_429,
+)
 async def send_message(
     request: Request,
-    message: str = Body(..., embed=True),
-    chat_id: Optional[str] = Body(None, embed=True),
-    history: Optional[List[Dict[str, str]]] = Body(None, embed=True),
-    current_user: Optional[UserProfile] = Depends(get_current_active_user_optional),
+    payload: ChatSendRequest,
+    current_user: Optional[dict] = Depends(get_current_active_user_optional),
 ):
-    """
-    Envia uma mensagem e obtém resposta do assistente.
-    - Visitante (sem token): responde sem persistir nada. Sujeito a rate limit por IP.
-      O front pode mandar `history` (lista de {role, content}) para dar contexto.
-    - Logado: cria/atualiza chat, salva mensagens e estatísticas; o histórico vem do banco.
-    """
-    message = (message or "").strip()
+    message = (payload.message or "").strip()
     if not message:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mensagem vazia")
 
     # 1) Visitante → rate limit e resposta efêmera
     if not current_user:
         enforce_guest_chat_limit(request)
-        assistant_response = await generate_response(message, history=history)
+        assistant_response = await generate_response(message, history=payload.history)
         return {"response": assistant_response, "chat_id": None, "guest": True}
 
     # 2) Usuário autenticado
     user_id = current_user["id"]
+    chat_id = payload.chat_id
 
     if not chat_id:
         new_chat = await create_chat(
@@ -86,24 +100,34 @@ async def send_message(
     return {"response": assistant_response, "chat_id": chat_id, "guest": False}
 
 
-@router.get("/history", response_model=List[ChatHistory])
+@router.get(
+    "/history",
+    response_model=List[ChatHistory],
+    summary="Lista os chats do usuário logado",
+)
 async def get_chat_history(current_user=Depends(get_current_active_user)):
-    """Obtém o histórico de chats do usuário."""
     return await get_user_chats(current_user["id"])
 
 
-@router.get("/messages/{chat_id}", response_model=List[Message])
+@router.get(
+    "/messages/{chat_id}",
+    response_model=List[Message],
+    summary="Mensagens de um chat do usuário logado",
+    responses={status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}},
+)
 async def get_messages_by_chat(chat_id: str, current_user=Depends(get_current_active_user)):
-    """Obtém as mensagens de um chat específico."""
     chats = await get_user_chats(current_user["id"])
     if not any(chat["id"] == chat_id for chat in chats):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
     return await get_chat_messages(chat_id)
 
 
-@router.delete("/history/{chat_id}")
+@router.delete(
+    "/history/{chat_id}",
+    summary="Exclui um chat e suas mensagens",
+    responses={status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}},
+)
 async def delete_chat_history(chat_id: str, current_user=Depends(get_current_active_user)):
-    """Exclui um chat e suas mensagens."""
     chats = await get_user_chats(current_user["id"])
     if not any(chat["id"] == chat_id for chat in chats):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
@@ -112,12 +136,17 @@ async def delete_chat_history(chat_id: str, current_user=Depends(get_current_act
     return {"message": "Chat excluído com sucesso"}
 
 
-@router.post("/ingame")
+@router.post(
+    "/ingame",
+    response_model=ChatSendResponse,
+    summary="Endpoint do mod parqueado (parked/mod)",
+    description="Protegido por token no header `X-Game-Token`; sem persistência.",
+    responses={status.HTTP_401_UNAUTHORIZED: {"description": "Token do jogo ausente ou inválido"}},
+)
 async def chat_ingame(
     payload: Dict[str, Any] = Body(...),
     x_game_token: Optional[str] = Header(default=None),
 ):
-    """Endpoint do mod parqueado (parked/mod). Protegido por token; sem persistência."""
     if settings.MOD_API_TOKEN and x_game_token != settings.MOD_API_TOKEN:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
@@ -134,4 +163,4 @@ async def chat_ingame(
     ) if game else ""
 
     reply = await generate_response(f"{prefixo}Pergunta: {msg}")
-    return {"response": reply}
+    return {"response": reply, "chat_id": None, "guest": True}
