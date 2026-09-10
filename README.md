@@ -42,6 +42,24 @@ uvicorn backend.main:app --reload --port 5000
 
 Docs interativas da API: http://localhost:5000/docs
 
+## API
+
+Todos os endpoints de negócio ficam sob **`/api/v1`** (`/api/v1/chat/send`,
+`/api/v1/auth/me`, …). `GET /` e `GET /health` ficam na raiz, sem versão.
+
+Referência: [`docs/API.md`](docs/API.md) · schema em [`docs/openapi.json`](docs/openapi.json)
+(regenerar: `python -c "import json,backend.main;open('docs/openapi.json','w',encoding='utf-8').write(json.dumps(backend.main.app.openapi(),ensure_ascii=False,indent=2)+'\n')"`).
+
+## Testes
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest
+```
+
+Nenhum teste toca em rede — Supabase, LLM e RAG são mockados. CI roda em cada push
+(`.github/workflows/tests.yml`).
+
 ## Ingestão da base de conhecimento
 
 Enumera **todas** as páginas de conteúdo da [Stardew Valley Wiki PT](https://pt.stardewvalleywiki.com)
@@ -59,11 +77,13 @@ python -m backend.ingest --help                # todas as opções
 
 | Caminho | O quê |
 |---|---|
-| `backend/main.py` | entrypoint FastAPI |
+| `backend/main.py` | entrypoint FastAPI; monta tudo sob `/api/v1` |
 | `backend/chat/` | rotas de chat + pipeline de RAG |
 | `backend/auth/` | autenticação (Supabase Auth) |
 | `backend/db/` | clientes Pinecone e Supabase |
 | `backend/ingest/` | ingestão da wiki PT → Pinecone (`python -m backend.ingest`) |
+| `tests/` | suite pytest (rotas + rate limit), tudo mockado |
+| `docs/` | `API.md` + snapshot `openapi.json` |
 | `parked/` | código congelado (mod de jogo + scripts de ingestão antigos) |
 
 ## Licença
