@@ -1,158 +1,87 @@
-import os
-import pinecone
-from dotenv import load_dotenv
-from typing import List, Dict, Any
-import json
-import numpy as np
-from pinecone import Pinecone, ServerlessSpec
-from sentence_transformers import SentenceTransformer
+"""Cliente Pinecone (base de conhecimento vetorial).
 
-load_dotenv()
+Cliente e índice são preguiçosos — importar este módulo não exige env nem rede.
+Embeddings ficam em `backend.rag.embeddings`, não aqui.
+"""
+from __future__ import annotations
 
-# Carregar configurações do Pinecone
-PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
-PINECONE_ENVIRONMENT = os.getenv("PINECONE_ENVIRONMENT", "gcp-starter")
-PINECONE_INDEX_NAME = os.getenv("PINECONE_INDEX_NAME", "valleybot-index")
+from functools import lru_cache
+from typing import Any, Dict, List, Optional
 
-# Inicializar Pinecone com a nova sintaxe
-pc = Pinecone(api_key=PINECONE_API_KEY)
-index = pc.Index(PINECONE_INDEX_NAME)
+from backend.config import settings
 
-# Inicializar o modelo de embeddings
-model = SentenceTransformer('all-MiniLM-L6-v2')
 
-# Verificar se o índice existe, caso contrário, criar
-def ensure_index_exists(dimension=384):
-    """Garante que o índice Pinecone existe, criando-o se necessário"""
-    try:
-        if PINECONE_INDEX_NAME not in pc.list_indexes().names():
-            print(f"Criando índice '{PINECONE_INDEX_NAME}'...")
-            pc.create_index(
-                name=PINECONE_INDEX_NAME,
-                dimension=dimension,
-                metric="cosine",
-                spec=ServerlessSpec(
-                    cloud="aws",
-                    region="us-east-1"
-                )
-            )
-            print(f"Índice '{PINECONE_INDEX_NAME}' criado com sucesso!")
-        return pc.Index(PINECONE_INDEX_NAME)
-    except Exception as e:
-        print(f"Erro ao inicializar Pinecone: {e}")
-        raise
+@lru_cache
+def _client():
+    if not settings.PINECONE_API_KEY:
+        raise RuntimeError("PINECONE_API_KEY não configurada no .env")
+    from pinecone import Pinecone
 
-# Obter o índice
+    return Pinecone(api_key=settings.PINECONE_API_KEY)
+
+
+@lru_cache
 def get_index():
-    """Retorna o índice Pinecone"""
-    return index
+    return _client().Index(settings.PINECONE_INDEX_NAME)
 
-# Funções para gerenciar embeddings
-def upsert_embeddings(vectors: List[Dict[str, Any]]):
-    """
-    Insere ou atualiza embeddings no Pinecone
-    
-    Args:
-        vectors: Lista de dicionários com id, values (embedding) e metadata
-    """
-    try:
-        index.upsert(vectors=vectors)
-        return True
-    except Exception as e:
-        print(f"Erro ao inserir embeddings: {e}")
-        return False
 
-def query_embeddings(query_vector: List[float], top_k: int = 5, filter: Dict = None):
-    """
-    Consulta embeddings similares no Pinecone
-    
-    Args:
-        query_vector: Vetor de embedding da consulta
-        top_k: Número de resultados a retornar
-        filter: Filtro opcional para a consulta
-        
-    Returns:
-        Lista de resultados com id, score e metadata
-    """
-    try:
-        results = index.query(
-            vector=query_vector,
-            top_k=top_k,
-            include_values=False,
-            include_metadata=True,
-            filter=filter
+def ensure_index_exists(dimension: int = 384):
+    """Garante que o índice existe (cria serverless na região configurada)."""
+    from pinecone import ServerlessSpec
+
+    pc = _client()
+    if settings.PINECONE_INDEX_NAME not in pc.list_indexes().names():
+        print(f"[pinecone] criando índice '{settings.PINECONE_INDEX_NAME}' (dim={dimension})…")
+        pc.create_index(
+            name=settings.PINECONE_INDEX_NAME,
+            dimension=dimension,
+            metric="cosine",
+            spec=ServerlessSpec(cloud="aws", region=settings.PINECONE_ENVIRONMENT),
         )
-        return results.matches
-    except Exception as e:
-        print(f"Erro ao consultar embeddings: {e}")
-        return []
+    return get_index()
 
-def delete_embeddings(ids: List[str]):
-    """
-    Exclui embeddings do Pinecone
-    
-    Args:
-        ids: Lista de IDs a serem excluídos
-    """
+
+def wipe_index(namespace: Optional[str] = None) -> bool:
+    """Apaga TODOS os vetores (do namespace dado, ou de todos). Usado no rebuild limpo."""
     try:
-        index.delete(ids=ids)
+        get_index().delete(delete_all=True, namespace=namespace)
+        print(f"[pinecone] índice limpo (namespace={namespace or 'todos'}).")
         return True
-    except Exception as e:
-        print(f"Erro ao excluir embeddings: {e}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[pinecone] wipe_index: {e}")
         return False
 
-def delete_embeddings_by_filter(filter: Dict):
-    """
-    Exclui embeddings do Pinecone usando um filtro
-    
-    Args:
-        filter: Filtro para selecionar os embeddings a serem excluídos
-    """
+
+def upsert_embeddings(vectors: List[Dict[str, Any]], namespace: Optional[str] = None) -> bool:
     try:
-        index.delete(filter=filter)
+        get_index().upsert(vectors=vectors, namespace=namespace)
         return True
-    except Exception as e:
-        print(f"Erro ao excluir embeddings por filtro: {e}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[pinecone] upsert_embeddings: {e}")
         return False
 
-# Funções específicas para o ValleyBot
-def store_stardew_valley_chunk(chunk_id: str, content: str, embedding: List[float], metadata: Dict[str, Any]):
-    """
-    Armazena um chunk de conteúdo do Stardew Valley no Pinecone
-    
-    Args:
-        chunk_id: ID único do chunk
-        content: Texto do chunk
-        embedding: Vetor de embedding do chunk
-        metadata: Metadados adicionais (categoria, fonte, etc.)
-    """
-    vector = {
-        "id": chunk_id,
-        "values": embedding,
-        "metadata": {
-            "content": content,
-            **metadata
-        }
-    }
-    return upsert_embeddings([vector])
 
-async def query_stardew_valley_content(query_embedding: List[float], top_k: int = 3):
-    """
-    Consulta o conteúdo no Pinecone usando um embedding JÁ GERADO.
-    
-    Args:
-        query_embedding: O vetor de embedding (lista de floats) da consulta.
-        top_k: Número de resultados a retornar.
-    """
+def delete_embeddings(ids: List[str], namespace: Optional[str] = None) -> bool:
     try:
-        # Consultar o Pinecone
-        results = index.query(
-            vector=query_embedding,
-            top_k=top_k,
-            include_metadata=True
-        )
-        return results
-        
-    except Exception as e:
-        print(f"Erro ao consultar o conteúdo do Stardew Valley: {e}")
-        return []
+        get_index().delete(ids=ids, namespace=namespace)
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"[pinecone] delete_embeddings: {e}")
+        return False
+
+
+def store_stardew_valley_chunk(
+    chunk_id: str, content: str, embedding: List[float], metadata: Dict[str, Any],
+    namespace: Optional[str] = None,
+) -> bool:
+    vector = {"id": chunk_id, "values": embedding, "metadata": {"text": content, **metadata}}
+    return upsert_embeddings([vector], namespace=namespace)
+
+
+async def query_stardew_valley_content(query_embedding: List[float], top_k: int = 5):
+    """Consulta o índice com um embedding já gerado. Devolve o objeto de resposta do Pinecone."""
+    try:
+        return get_index().query(vector=query_embedding, top_k=top_k, include_metadata=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[pinecone] query_stardew_valley_content: {e}")
+        return None

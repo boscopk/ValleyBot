@@ -1,19 +1,24 @@
-flask
-langchain
-beautifulsoup4
-sentence-transformers
-faiss-cpu
-requests
-python-dotenv
-sentencepiece
-nltk
-pinecone
-supabase
-python-jose[cryptography]
-passlib[bcrypt]
-pydantic
-python-multipart
-email-validator
-openai==0.28.0
-uvicorn
-fastapi
+# --- API ---
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+pydantic>=2.6
+email-validator>=2.1
+python-dotenv>=1.0
+python-jose[cryptography]>=3.3   # verificação do JWT do Supabase
+
+# --- Dados ---
+supabase>=2.4
+pinecone>=5.0
+
+# --- RAG (embeddings locais) ---
+sentence-transformers>=2.7
+sentencepiece>=0.2
+nltk>=3.8
+beautifulsoup4>=4.12
+requests>=2.31
+
+# --- LLM (só o provedor escolhido em LLM_PROVIDER precisa estar instalado) ---
+google-genai>=0.3
+openai>=1.30
+anthropic>=0.34
