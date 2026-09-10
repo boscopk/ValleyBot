@@ -1,0 +1,108 @@
+# ValleyBot API — referência
+
+API HTTP do assistente de Stardew Valley (RAG + LLM). Este documento é o resumo
+para quem consome a API (ex.: o front-end). A referência viva e interativa está em:
+
+- **Swagger UI:** `GET /docs`
+- **ReDoc:** `GET /redoc`
+- **Schema OpenAPI:** `GET /openapi.json` (snapshot versionado em [`docs/openapi.json`](openapi.json))
+
+## Base
+
+| | |
+|---|---|
+| Base URL (dev) | `http://localhost:5000` |
+| Prefixo de versão | **`/api/v1`** — todos os endpoints de negócio |
+| Fora da versão | `GET /` (ping) e `GET /health` — para health check / probes |
+| Formato | JSON em tudo, exceto `POST /api/v1/auth/avatar` (multipart) |
+
+## Autenticação
+
+O login (email/senha, OAuth) acontece no **front, direto com o Supabase Auth**.
+O front recebe o *access token* (JWT) e o envia em toda chamada autenticada:
+
+```
+Authorization: Bearer <supabase access token>
+```
+
+O backend só **verifica** o token e carrega o perfil de `public.profiles`.
+Sem header válido, rotas protegidas respondem `401`. Rotas de admin exigem, além
+do login, `is_admin = true` no perfil (senão `403`).
+
+## Erros
+
+Formato padrão do FastAPI:
+
+```json
+{ "detail": "mensagem legível" }
+```
+
+Erros de validação de corpo vêm como `422` com `detail` sendo uma lista de campos.
+O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
+
+## Endpoints
+
+### Infra (sem versão)
+
+| Método | Caminho | Auth | Descrição |
+|---|---|---|---|
+| GET | `/` | — | Ping; devolve `{message, version, docs}` |
+| GET | `/health` | — | `{ "status": "ok" }` |
+
+### Chat — `/api/v1/chat`
+
+| Método | Caminho | Auth | Corpo | Resposta |
+|---|---|---|---|---|
+| POST | `/send` | opcional | `ChatSendRequest` | `ChatSendResponse` |
+| GET | `/history` | obrigatória | — | `ChatHistory[]` |
+| GET | `/messages/{chat_id}` | obrigatória | — | `Message[]` |
+| DELETE | `/history/{chat_id}` | obrigatória | — | `{ message }` |
+| POST | `/ingame` | header `X-Game-Token` | `{ message, player? }` | `ChatSendResponse` |
+
+**`POST /api/v1/chat/send`** — o endpoint principal.
+
+- **Visitante** (sem `Authorization`): resposta efêmera, nada é salvo. Sujeito a
+  rate limit por IP (`GUEST_RATE_LIMIT`, padrão `20/hour`). O front pode enviar
+  `history` (`[{role, content}]`) para dar contexto.
+- **Logado**: cria um chat novo (ou usa `chat_id`), salva as mensagens e as
+  estatísticas; o histórico vem do banco.
+
+```jsonc
+// request
+{ "message": "Quais os melhores presentes pra Abigail?", "chat_id": null, "history": null }
+// response
+{ "response": "A Abigail adora Ametista, ...", "chat_id": "…uuid…", "guest": false }
+```
+
+### Conta do usuário — `/api/v1/auth` (todas exigem `Authorization`)
+
+| Método | Caminho | Corpo | Resposta |
+|---|---|---|---|
+| GET | `/me` | — | `MeResponse` |
+| PUT | `/profile` | `UserProfileUpdate` | perfil atualizado |
+| POST | `/avatar` | multipart `file` (imagem) | `{ avatar_url }` |
+| POST | `/feedback` | `Feedback` (`type`, `content`, `title?`) | `Feedback` (201) |
+| POST | `/donation` | `Donation` (`amount`, `payment_method`) | `Donation` (201) |
+
+### Admin — `/api/v1/admin` (exige `Authorization` + `is_admin`)
+
+| Método | Caminho | Query | Resposta |
+|---|---|---|---|
+| GET | `/users` | `skip`, `limit` | `UserProfile[]` |
+| GET | `/stats` | — | `SystemStats` |
+| GET | `/donations` | `skip`, `limit` | `Donation[]` |
+| GET | `/feedback` | `status?`, `skip`, `limit` | `Feedback[]` |
+| PUT | `/feedback/{feedback_id}` | `status` | `{ status, feedback_id }` |
+
+## Schemas
+
+Os schemas completos (campos, tipos, exemplos) estão em `GET /openapi.json` /
+`components.schemas`. Os principais: `ChatSendRequest`, `ChatSendResponse`,
+`MeResponse`, `UserProfile`, `UserProfileUpdate`, `ChatHistory`, `Message`,
+`Feedback`, `Donation`, `SystemStats`.
+
+## Regenerar o snapshot
+
+```bash
+python -c "import json, backend.main; open('docs/openapi.json','w',encoding='utf-8').write(json.dumps(backend.main.app.openapi(), ensure_ascii=False, indent=2) + '\n')"
+```

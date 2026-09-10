@@ -1,56 +1,64 @@
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
-import os
-from auth.routes import router as auth_router
-from chat.routes import router as chat_router
 
-# Carregar variáveis de ambiente
-load_dotenv()
+from backend.admin.routes import router as admin_router
+from backend.auth.routes import router as auth_router
+from backend.chat.routes import router as chat_router
+from backend.config import settings
+from backend.models import HealthResponse, RootResponse
 
-_token = (os.getenv("MOD_API_TOKEN") or "")
-print(f"[BOOT] MOD_API_TOKEN carregado? {'SIM' if _token else 'NAO'} (len={len(_token)})")
+API_PREFIX = "/api/v1"
 
-# Configurações
-DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "t")
-CORS_ENABLED = os.getenv("CORS_ENABLED", "True").lower() in ("true", "1", "t")
+TAGS_METADATA = [
+    {"name": "chat", "description": "Conversa com o assistente (RAG + LLM). `/send` funciona para visitante e logado."},
+    {"name": "auth", "description": "Operações de um usuário já autenticado pelo Supabase Auth (perfil, avatar, feedback, doação)."},
+    {"name": "admin", "description": "Rotas restritas a administradores (`is_admin` no perfil)."},
+]
 
-# Inicializar aplicação FastAPI
 app = FastAPI(
     title="ValleyBot API",
-    description="API para o assistente de Stardew Valley",
+    description=(
+        "API do assistente de Stardew Valley (RAG + LLM).\n\n"
+        f"Todos os endpoints de negócio ficam sob `{API_PREFIX}`. "
+        "`/` e `/health` ficam na raiz, sem versão, para health checks.\n\n"
+        "Autenticação: o front faz login no Supabase e envia o access token em "
+        "`Authorization: Bearer <token>`."
+    ),
     version="1.0.0",
-    debug=DEBUG
+    debug=settings.DEBUG,
+    openapi_tags=TAGS_METADATA,
+    contact={"name": "ValleyBot", "url": "https://github.com/boscopk/ValleyBot"},
+    license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
 )
 
-# Configurar CORS
-if CORS_ENABLED:
+if settings.CORS_ENABLED:
+    # Origens explícitas (nunca "*" junto de allow_credentials — o browser rejeita).
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=settings.CORS_ORIGINS or ["http://localhost:3000"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
-# Incluir rotas
-app.include_router(auth_router)
-app.include_router(chat_router)
+api_v1 = APIRouter(prefix=API_PREFIX)
+api_v1.include_router(auth_router)
+api_v1.include_router(chat_router)
+api_v1.include_router(admin_router)
+app.include_router(api_v1)
 
-# Rota raiz
-@app.get("/")
+
+@app.get("/", response_model=RootResponse, tags=["infra"], summary="Ping da API")
 async def root():
-    return {
-        "message": "ValleyBot API está funcionando!",
-        "version": "1.0.0",
-        "docs": "/docs"
-    }
+    return {"message": "ValleyBot API está funcionando!", "version": app.version, "docs": "/docs"}
 
-# Rota de verificação de saúde
-@app.get("/health")
+
+@app.get("/health", response_model=HealthResponse, tags=["infra"], summary="Health check")
 async def health_check():
     return {"status": "ok"}
 
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=5000, reload=DEBUG)
+
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=5000, reload=settings.DEBUG)

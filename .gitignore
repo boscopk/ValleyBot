@@ -1,26 +1,40 @@
-.venv
+# === Segredos / ambiente ===
+.env
 *.env
-create_qa_data.py
-fine_tune_mt5.py
-node_modules
-__pycache__/
+!.env.example
 
-# === Visual Studio / C# ===
+# === Python ===
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# === Dados gerados / caches de RAG (regeneráveis via `python -m backend.ingest`) ===
+backend/data/
+!backend/data/.gitkeep
+
+# === Node / front-end (futuro) ===
+node_modules/
+
+# === Visual Studio / C# (mod parqueado em parked/) ===
 bin/
 obj/
 .vs/
 *.user
 *.suo
-*.exe
-*.dll
-*.cache
-*.log
-
-# === Build output ===
 *.pdb
+
+# === Diversos ===
 *.tmp
 *.bak
-
-# === Sistema ===
+*.log
 .DS_Store
 Thumbs.db
+
+# === Arquivos pessoais antigos (fora de escopo) ===
+create_qa_data.py
+fine_tune_mt5.py
