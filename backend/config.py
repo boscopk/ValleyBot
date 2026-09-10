@@ -33,10 +33,22 @@ class Settings:
     ANTHROPIC_API_KEY: str | None = os.getenv("ANTHROPIC_API_KEY")
 
     # --- RAG ---
-    # Mantido em all-MiniLM-L6-v2 até o rebuild do índice (Fase 3), quando passa a
-    # paraphrase-multilingual-MiniLM-L12-v2. Ambos têm 384 dimensões.
-    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip()
+    # Modelo multilíngue (bem melhor em PT que o all-MiniLM-L6-v2). Mesma dimensão
+    # 384, então o índice Pinecone continua compatível — mas exige rebuild da base
+    # (`python -m backend.ingest`): vetores gerados por modelos diferentes não são
+    # comparáveis entre si.
+    EMBEDDING_MODEL: str = os.getenv(
+        "EMBEDDING_MODEL", "paraphrase-multilingual-MiniLM-L12-v2"
+    ).strip()
     RAG_TOP_K: int = int(os.getenv("RAG_TOP_K", "5"))
+
+    # --- Ingestão (backend.ingest) ---
+    INGEST_CHUNK_WORDS: int = int(os.getenv("INGEST_CHUNK_WORDS", "220"))
+    INGEST_CHUNK_OVERLAP: int = int(os.getenv("INGEST_CHUNK_OVERLAP", "40"))
+    INGEST_USER_AGENT: str = os.getenv(
+        "INGEST_USER_AGENT",
+        "ValleyBot/1.0 (+https://github.com/boscopk/ValleyBot)",
+    ).strip()
 
     # --- Vector DB ---
     PINECONE_API_KEY: str | None = os.getenv("PINECONE_API_KEY")
