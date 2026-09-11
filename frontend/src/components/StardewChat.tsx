@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
+import { ChatEmptyState } from "@/components/ChatEmptyState";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useChatController } from "@/hooks/useChat";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
 
 export function StardewChat() {
@@ -52,29 +54,15 @@ export function StardewChat() {
       {/* Chat Area */}
       <div className="flex-1 relative z-10 flex flex-col min-h-0">
         <ScrollArea className="h-full" ref={scrollAreaRef}>
-          <div className="container mx-auto px-4 py-6 max-w-4xl">
+          <div className="container mx-auto flex min-h-full max-w-4xl flex-col px-4 py-6">
             {isLoadingChat ? (
-              <div className="flex justify-center py-12">
+              <div className="flex flex-1 items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
+            ) : messages.length === 0 ? (
+              <ChatEmptyState onPick={handleSendMessage} />
             ) : (
               <>
-                {messages.length === 0 && (
-                  <div className="flex gap-3 mb-6">
-                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-chat-bot text-chat-bot-foreground flex items-center justify-center shadow-soft">
-                      <Sparkles className="h-4 w-4" />
-                    </div>
-                    <div className="bg-chat-bot text-chat-bot-foreground rounded-lg rounded-bl-sm px-4 py-3 shadow-soft max-w-md">
-                      <p>
-                        Olá, fazendeiro! 🌾 Sou seu assistente especializado em
-                        Stardew Valley. Posso te ajudar com dicas sobre cultivo,
-                        relacionamentos, mineração, pesca e muito mais! O que você
-                        gostaria de saber sobre o vale?
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 {messages.map((message) => (
                   <ChatMessage
                     key={message.id}
@@ -84,26 +72,7 @@ export function StardewChat() {
                   />
                 ))}
 
-                {isSending && (
-                  <div className="flex gap-3 mb-6">
-                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-chat-bot text-chat-bot-foreground flex items-center justify-center shadow-soft">
-                      <Sparkles className="h-4 w-4 animate-pulse" />
-                    </div>
-                    <div className="bg-chat-bot text-chat-bot-foreground rounded-lg rounded-bl-sm px-4 py-3 shadow-soft">
-                      <div className="flex gap-1">
-                        <div className="w-2 h-2 bg-current rounded-full animate-pulse"></div>
-                        <div
-                          className="w-2 h-2 bg-current rounded-full animate-pulse"
-                          style={{ animationDelay: "0.2s" }}
-                        ></div>
-                        <div
-                          className="w-2 h-2 bg-current rounded-full animate-pulse"
-                          style={{ animationDelay: "0.4s" }}
-                        ></div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {isSending && <ThinkingIndicator />}
               </>
             )}
           </div>

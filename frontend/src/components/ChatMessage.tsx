@@ -9,7 +9,12 @@ interface ChatMessageProps {
 
 export function ChatMessage({ message, isUser, timestamp }: ChatMessageProps) {
   return (
-    <div className={cn("flex gap-3 mb-6", isUser ? "flex-row-reverse" : "flex-row")}>
+    <div
+      className={cn(
+        "flex gap-3 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300",
+        isUser ? "flex-row-reverse" : "flex-row",
+      )}
+    >
       <div className={cn(
         "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-soft",
         isUser ? "bg-chat-user text-chat-user-foreground" : "bg-chat-bot text-chat-bot-foreground"

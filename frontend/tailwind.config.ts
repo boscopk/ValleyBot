@@ -61,6 +61,11 @@ export default {
 					DEFAULT: 'hsl(var(--chat-bubble-bot))',
 					foreground: 'hsl(var(--chat-bubble-bot-foreground))'
 				},
+				berry: {
+					DEFAULT: 'hsl(var(--accent-berry))',
+					foreground: 'hsl(var(--accent-berry-foreground))'
+				},
+				harvest: 'hsl(var(--accent-strong))',
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
 					foreground: 'hsl(var(--sidebar-foreground))',
@@ -105,11 +110,21 @@ export default {
 					to: {
 						height: '0'
 					}
+				},
+				shimmer: {
+					'0%': { backgroundPosition: '150% 0' },
+					'100%': { backgroundPosition: '-50% 0' }
+				},
+				'bounce-soft': {
+					'0%, 100%': { transform: 'translateY(0)' },
+					'50%': { transform: 'translateY(-3px)' }
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
-				'accordion-up': 'accordion-up 0.2s ease-out'
+				'accordion-up': 'accordion-up 0.2s ease-out',
+				shimmer: 'shimmer 2.2s ease-in-out infinite',
+				'bounce-soft': 'bounce-soft 1.6s ease-in-out infinite'
 			}
 		}
 	},
