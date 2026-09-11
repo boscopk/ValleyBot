@@ -18,12 +18,22 @@ from backend.config import settings
 
 @lru_cache
 def get_supabase():
-    """Cliente Supabase (singleton). Levanta erro só quando de fato usado sem config."""
-    if not settings.SUPABASE_URL or not settings.SUPABASE_KEY:
-        raise RuntimeError("SUPABASE_URL e SUPABASE_KEY não configurados no .env")
+    """Cliente Supabase (singleton). Levanta erro só quando de fato usado sem config.
+
+    Usa a service_role key: o backend já validou o JWT do usuário e escopa toda
+    escrita/leitura pelo `id` extraído dele (nunca por um id vindo do body) — a
+    autorização é feita aqui em código, não pela RLS. Com a chave anon, as
+    policies de `auth.uid() = id` nunca passam (o client não está autenticado
+    como o usuário) e updates/inserts falham silenciosamente (0 linhas afetadas).
+    """
+    key = settings.SUPABASE_SERVICE_KEY or settings.SUPABASE_KEY
+    if not settings.SUPABASE_URL or not key:
+        raise RuntimeError(
+            "SUPABASE_URL e SUPABASE_SERVICE_KEY (ou SUPABASE_KEY) não configurados no .env"
+        )
     from supabase import create_client
 
-    return create_client(settings.SUPABASE_URL, settings.SUPABASE_KEY)
+    return create_client(settings.SUPABASE_URL, key)
 
 
 def _now() -> str:
