@@ -15,8 +15,6 @@ import {
   MessageSquarePlus,
   MessageSquare,
   Trash2,
-  Calendar,
-  Clock,
   LogOut,
   LogIn,
   Sparkles,
@@ -87,46 +85,23 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       onClick={() => navigate(`/chat/${chat.id}`)}
                       className={cn(
-                        "w-full text-left p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer",
+                        "w-full text-left p-2.5 pr-8 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer",
                         activeChatId === chat.id && "bg-muted",
                       )}
+                      title={chat.title}
                     >
-                      <div className="flex items-start gap-2">
-                        <MessageSquare className="h-4 w-4 mt-1 text-muted-foreground flex-shrink-0" />
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <p className="text-sm font-medium text-foreground truncate">
-                            {chat.title}
-                          </p>
-                          {chat.last_message && (
-                            <p className="text-xs text-muted-foreground truncate">
-                              {chat.last_message}
-                            </p>
-                          )}
-                          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                            <div className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              <span>
-                                {new Date(chat.updated_at).toLocaleDateString()}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              <span>
-                                {new Date(chat.updated_at).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MessageSquare className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                        <p className="flex-1 min-w-0 truncate text-sm text-foreground">
+                          {chat.title}
+                        </p>
                       </div>
                     </SidebarMenuButton>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={(e) => handleDelete(chat.id, e)}
-                      className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 h-6 w-6 text-muted-foreground hover:text-destructive"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1 h-6 w-6 text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-3 w-3" />
                     </Button>

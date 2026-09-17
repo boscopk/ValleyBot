@@ -41,7 +41,7 @@ export function ThinkingIndicator() {
 
   return (
     <div className="flex gap-3 mb-6" aria-live="polite">
-      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-chat-bot text-chat-bot-foreground flex items-center justify-center shadow-soft">
+      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-farm text-white flex items-center justify-center shadow-soft">
         <Icon key={step} className="h-4 w-4 animate-in fade-in zoom-in duration-300" />
       </div>
       <div className="bg-chat-bot text-chat-bot-foreground rounded-lg rounded-bl-sm px-4 py-3 shadow-soft">

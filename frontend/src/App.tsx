@@ -29,8 +29,9 @@ const AppLayout = () => (
     <div className="flex min-h-screen w-full">
       <AppSidebar />
       <div className="flex-1 flex flex-col">
-        <header className="h-12 flex items-center border-b bg-card/80 backdrop-blur-sm">
-          <SidebarTrigger className="ml-2" />
+        <header className="h-12 flex items-center gap-2 border-b bg-card/90 px-2 shadow-sm backdrop-blur-sm">
+          <SidebarTrigger />
+          <span className="text-sm font-medium text-foreground">ValleyBot</span>
         </header>
         <main className="flex-1 flex flex-col">
           {/* Boundary mais próxima: só a área de conteúdo pisca ao trocar de
