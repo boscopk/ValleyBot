@@ -79,6 +79,21 @@ remonta ao trocar de página filha. `useChat.ts` ficou só com
 `raw_user_meta_data->>'username'` e `->>'avatar_url'` (Google). Trigger `on auth.users`
 ou criação lazy no primeiro `/auth/me`. Username **não** é único (decisão do usuário).
 
+### Coordenação com o back-end (histórico de chat — 2026-12-01)
+Duas pendências em `/api/v1/chat/history`, front já pronto pros dois:
+
+1. **Renomear conversa.** Falta `PATCH /api/v1/chat/history/{chat_id}`, body
+   `{ "title": string }`, devolve o `ChatHistory` atualizado (ou `{ id, title }`),
+   mesma auth dos outros endpoints de chat. `apiService.renameChat` e
+   `useRenameChat` (`src/hooks/useChat.ts`) já chamam isso — hoje dá 404.
+2. **Título é a mensagem crua, não um resumo.** `ChatHistory.title` hoje parece
+   ser só a primeira mensagem do usuário (fica enorme e sem corte, tipo "Quais
+   os melhores cultivos para o verão?"). O usuário quer um resumo curto (4–8
+   palavras) estilo ChatGPT. Isso só dá pra fazer no back: ao criar o chat,
+   gerar o título com uma chamada curta de LLM resumindo a 1ª troca, em vez de
+   copiar a mensagem. Front só exibe `chat.title` e já trunca/tooltip
+   corretamente — nada a fazer daqui.
+
 ## Rodando o back-end localmente (para testar o front)
 
 ```
