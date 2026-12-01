@@ -8,6 +8,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { PageLoader } from "@/components/PageLoader";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { ChatProvider } from "@/contexts/ChatContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 // Cada rota vira um chunk próprio, carregado só quando visitada.
@@ -34,11 +35,16 @@ const AppLayout = () => (
           <span className="text-sm font-medium text-foreground">ValleyBot</span>
         </header>
         <main className="flex-1 flex flex-col">
-          {/* Boundary mais próxima: só a área de conteúdo pisca ao trocar de
-              rota, a sidebar continua montada. */}
-          <Suspense fallback={<PageLoader />}>
-            <Outlet />
-          </Suspense>
+          {/* ChatProvider mora aqui, acima do <Outlet>, de propósito: "/" e
+              "/chat/:chatId" são <Route>s diferentes, então o componente de
+              página remonta ao navegar entre elas — qualquer estado da
+              conversa guardado nele se perderia. Aqui ele sobrevive porque
+              AppLayout não remonta (é a rota de layout). */}
+          <ChatProvider>
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
+          </ChatProvider>
         </main>
       </div>
     </div>

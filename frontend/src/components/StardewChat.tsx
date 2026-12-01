@@ -5,13 +5,13 @@ import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatEmptyState } from "@/components/ChatEmptyState";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
-import { useChatController } from "@/hooks/useChat";
+import { useChat } from "@/contexts/ChatContext";
 import { Loader2 } from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
 
 export function StardewChat() {
   const { messages, isLoadingChat, isSending, sendMessage, isGuest } =
-    useChatController();
+    useChat();
   const navigate = useNavigate();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
