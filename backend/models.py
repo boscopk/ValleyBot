@@ -114,6 +114,12 @@ class ChatSendResponse(BaseModel):
     guest: bool
 
 
+class ChatRenameRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=100)
+
+    model_config = ConfigDict(json_schema_extra={"example": {"title": "Dicas de pesca"}})
+
+
 # --------------------------------------------------------------------------- #
 # Feedback / doações
 # --------------------------------------------------------------------------- #

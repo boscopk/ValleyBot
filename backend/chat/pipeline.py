@@ -127,6 +127,32 @@ Tarefa:
         return "Desculpe, tive um problema ao processar sua mensagem. Pode tentar novamente?"
 
 
+def _fallback_title(user_message: str) -> str:
+    msg = (user_message or "").strip()
+    return msg[:30] + "..." if len(msg) > 30 else msg
+
+
+async def generate_chat_title(user_message: str, assistant_response: str) -> str:
+    """Resume a 1ª troca (pergunta + resposta) em um título curto pra lista de
+    chats — curtinho de propósito, pra caber na toolbar sem truncar."""
+    try:
+        raw = await get_llm().complete(
+            system=(
+                "Resuma o assunto da troca abaixo num título curto para uma lista de "
+                "conversas (estilo Claude/ChatGPT). Responda só com o título em PT-BR, "
+                "4 a 8 palavras, sem aspas, sem ponto final, sem markdown."
+            ),
+            user=f"Usuário: {user_message}\nAssistente: {assistant_response}",
+            max_tokens=20,
+            temperature=0.3,
+        )
+        title = _clamp_words(raw.strip().strip("\"'"), 8)
+        return title or _fallback_title(user_message)
+    except Exception as e:  # noqa: BLE001
+        print(f"[pipeline] erro ao gerar título do chat: {e}")
+        return _fallback_title(user_message)
+
+
 async def extract_topics(message: str) -> list[str]:
     """Extrai tópicos de Stardew citados na mensagem (para estatísticas)."""
     try:

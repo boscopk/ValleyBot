@@ -47,6 +47,26 @@ def test_authenticated_send_persists(client, auth_as, mock_llm, mock_supabase):
     assert mock_supabase["create_message"].await_count == 2
 
 
+def test_new_chat_title_uses_llm_summary(client, auth_as, mock_supabase, monkeypatch):
+    auth_as(FAKE_USER)
+    from unittest.mock import AsyncMock
+
+    class _FakeLLM:
+        async def complete(self, *, system, user, **_kw):
+            if "título" in system.lower():
+                return "Dicas de pesca eficiente"
+            return "Resposta de teste do ValleyBot."
+
+    monkeypatch.setattr("backend.chat.pipeline.get_llm", lambda: _FakeLLM())
+    monkeypatch.setattr("backend.chat.pipeline.retrieve", AsyncMock(return_value=[]))
+
+    r = client.post(SEND, json={"message": "como pescar peixes raros no outono"})
+    assert r.status_code == 200
+    mock_supabase["create_chat"].assert_awaited_once()
+    _, kwargs = mock_supabase["create_chat"].call_args
+    assert kwargs["title"] == "Dicas de pesca eficiente"
+
+
 def test_send_with_unknown_chat_id_is_403(client, auth_as, mock_llm, mock_supabase):
     auth_as(FAKE_USER)
     mock_supabase["get_user_chats"].return_value = []  # nenhum chat é do usuário
@@ -62,6 +82,30 @@ def test_send_with_owned_chat_id_continues(client, auth_as, mock_llm, mock_supab
     assert r.status_code == 200
     assert r.json()["chat_id"] == "chat-1"
     mock_supabase["create_chat"].assert_not_awaited()
+
+
+def test_rename_chat_updates_title(client, auth_as, mock_supabase):
+    auth_as(FAKE_USER)
+    mock_supabase["get_user_chats"].return_value = [{"id": "chat-1"}]
+    r = client.patch("/api/v1/chat/history/chat-1", json={"title": "Dicas de pesca"})
+    assert r.status_code == 200
+    assert r.json()["title"] == "Dicas de pesca"
+    mock_supabase["update_chat"].assert_awaited_with(chat_id="chat-1", title="Dicas de pesca")
+
+
+def test_rename_unknown_chat_is_403(client, auth_as, mock_supabase):
+    auth_as(FAKE_USER)
+    mock_supabase["get_user_chats"].return_value = []
+    r = client.patch("/api/v1/chat/history/chat-velho", json={"title": "Novo nome"})
+    assert r.status_code == 403
+    mock_supabase["update_chat"].assert_not_awaited()
+
+
+def test_rename_empty_title_rejected(client, auth_as, mock_supabase):
+    auth_as(FAKE_USER)
+    mock_supabase["get_user_chats"].return_value = [{"id": "chat-1"}]
+    r = client.patch("/api/v1/chat/history/chat-1", json={"title": ""})
+    assert r.status_code == 422
 
 
 def test_ingame_requires_token(client, mock_llm, monkeypatch):
