@@ -158,6 +158,16 @@
     @apply border-border;
   }
 
+  /* O Viewport do Radix ScrollArea envolve o conteúdo num wrapper interno
+     com display:table (pra saber medir overflow horizontal) — isso faz
+     qualquer filho com texto longo crescer pra caber a linha inteira,
+     quebrando truncate/flex-1/min-w-0 por dentro (é por isso que o "..." do
+     histórico ia parar fora da tela). Fix padrão da comunidade: forçar esse
+     wrapper a ser um bloco normal, que respeita 100% da largura. */
+  [data-radix-scroll-area-viewport] > div {
+    display: block !important;
+  }
+
   body {
     @apply bg-background text-foreground;
   }

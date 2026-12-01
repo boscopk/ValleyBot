@@ -122,58 +122,73 @@ export function AppSidebar() {
                     ) : (
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <SidebarMenuButton
-                            onClick={() => navigate(`/chat/${chat.id}`)}
+                          <div
                             className={cn(
-                              "w-full text-left p-2.5 pr-8 rounded-xl hover:bg-sidebar-accent transition-colors cursor-pointer text-sidebar-foreground",
+                              "flex w-full items-center gap-1 rounded-xl text-sidebar-foreground transition-colors hover:bg-sidebar-accent",
                               activeChatId === chat.id && "bg-sidebar-accent",
                             )}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <img
-                                src={junimoForChat(chat.id)}
-                                alt=""
-                                className="h-5 w-5 object-contain flex-shrink-0"
-                              />
-                              <p className="flex-1 min-w-0 truncate text-sm">
-                                {chat.title}
-                              </p>
+                            {/* SidebarMenuButton já vem com w-full fixo nas
+                                classes dele — "flex-1" nele mesmo entra em
+                                conflito com esse w-full (ambos ficam no
+                                className final, e o w-full vence, empurrando
+                                o botão de "..." pra fora da tela). Por isso o
+                                flex-1 vai num div por fora, não no botão. */}
+                            <div className="min-w-0 flex-1">
+                              <SidebarMenuButton
+                                onClick={() => navigate(`/chat/${chat.id}`)}
+                                className="w-full justify-start gap-2 p-2.5 text-left hover:bg-transparent"
+                              >
+                                <img
+                                  src={junimoForChat(chat.id)}
+                                  alt=""
+                                  className="h-5 w-5 shrink-0 object-contain"
+                                />
+                                <p className="min-w-0 flex-1 truncate text-sm">
+                                  {chat.title}
+                                </p>
+                              </SidebarMenuButton>
                             </div>
-                          </SidebarMenuButton>
+
+                            {/* Botão sempre em fluxo normal (nunca absolute)
+                                — não some durante resize nem depende de hover. */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="h-7 w-7 shrink-0 p-1 mr-1.5 text-sidebar-foreground/70 hover:bg-sidebar-ring/30 hover:text-sidebar-foreground"
+                                >
+                                  <MoreVertical className="h-3.5 w-3.5" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => setEditingId(chat.id)}>
+                                  <Pencil className="h-4 w-4 mr-2" />
+                                  Renomear
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={(e) => handleDelete(chat.id, e)}
+                                  className="text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Excluir
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </TooltipTrigger>
                         <TooltipContent
-                          side="right"
+                          side="top"
+                          align="start"
+                          sideOffset={4}
                           className="max-w-[260px] border-wood-frame bg-wood text-wood-ink"
                         >
                           {chat.title}
                         </TooltipContent>
                       </Tooltip>
                     )}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                        >
-                          <MoreVertical className="h-3.5 w-3.5" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEditingId(chat.id)}>
-                          <Pencil className="h-4 w-4 mr-2" />
-                          Renomear
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={(e) => handleDelete(chat.id, e)}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4 mr-2" />
-                          Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
                   </div>
                 ))}
 

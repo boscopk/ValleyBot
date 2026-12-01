@@ -49,10 +49,22 @@ export function useResizableSidebar() {
       const startX = e.clientX;
       const startWidth = width;
       let collapsed = false;
+      let latestRaw = startWidth;
+      let rafId: number | null = null;
 
       const cleanup = () => {
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
+        if (rafId !== null) cancelAnimationFrame(rafId);
+      };
+
+      // Um mousemove pode disparar muito mais rápido que a tela redesenha —
+      // sem isso, cada evento força um recálculo de layout imediato. Agrupando
+      // num rAF, só escrevemos no DOM uma vez por quadro (até 60x/s), mesmo
+      // que dezenas de mousemove cheguem no meio tempo.
+      const flush = () => {
+        rafId = null;
+        wrapperRef.current?.style.setProperty("--sidebar-width", `${clamp(latestRaw)}px`);
       };
 
       const onMouseMove = (moveEvent: MouseEvent) => {
@@ -63,7 +75,10 @@ export function useResizableSidebar() {
           onCollapse();
           return;
         }
-        wrapperRef.current?.style.setProperty("--sidebar-width", `${clamp(raw)}px`);
+        latestRaw = raw;
+        if (rafId === null) {
+          rafId = requestAnimationFrame(flush);
+        }
       };
 
       const onMouseUp = () => {
@@ -74,7 +89,7 @@ export function useResizableSidebar() {
               getComputedStyle(wrapperRef.current).getPropertyValue("--sidebar-width"),
             )
           : NaN;
-        commitWidth(clamp(Number.isFinite(computed) ? computed : startWidth));
+        commitWidth(clamp(Number.isFinite(computed) ? computed : latestRaw));
       };
 
       window.addEventListener("mousemove", onMouseMove);
