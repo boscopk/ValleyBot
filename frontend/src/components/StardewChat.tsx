@@ -12,7 +12,7 @@ import junimoDefault from "@/assets/junimo.png";
 import { junimoForChat } from "@/lib/junimoVariants";
 
 export function StardewChat() {
-  const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId, celebratedIds } =
+  const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId } =
     useChat();
   const navigate = useNavigate();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -74,7 +74,6 @@ export function StardewChat() {
                     isUser={message.role === "user"}
                     timestamp={new Date(message.timestamp)}
                     assistantAvatar={assistantAvatar}
-                    celebrate={celebratedIds.has(message.id)}
                   />
                 ))}
 

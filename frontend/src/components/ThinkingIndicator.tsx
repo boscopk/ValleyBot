@@ -8,9 +8,7 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import junimoArmsUp from "@/assets/junimo-working.png";
-import junimoRest from "@/assets/junimo-violet.png";
+import junimoWorking from "@/assets/junimo-working.png";
 
 interface Step {
   icon: LucideIcon;
@@ -29,11 +27,9 @@ const STEPS: Step[] = [
 ];
 
 const STEP_DURATION_MS = 2200;
-const WORK_FRAME_MS = 450;
 
 export function ThinkingIndicator() {
   const [step, setStep] = useState(0);
-  const [armsUp, setArmsUp] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -42,28 +38,15 @@ export function ThinkingIndicator() {
     return () => clearInterval(id);
   }, []);
 
-  // Duas poses do mesmo Junimo (braços pra cima / parado) alternando rápido
-  // — o "working.png" sozinho saía minúsculo demais pro avatar; juntando as
-  // duas poses dá a ilusão de movimento sem precisar de sprite novo.
-  useEffect(() => {
-    const id = setInterval(() => {
-      setArmsUp((v) => !v);
-    }, WORK_FRAME_MS);
-    return () => clearInterval(id);
-  }, []);
-
   const { icon: Icon, text } = STEPS[step];
 
   return (
     <div className="flex gap-3 mb-6" aria-live="polite">
-      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-card flex items-center justify-center shadow-soft overflow-hidden">
+      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-card flex items-center justify-center shadow-soft">
         <img
-          src={armsUp ? junimoArmsUp : junimoRest}
+          src={junimoWorking}
           alt=""
-          className={cn(
-            "h-7 w-7 object-contain transition-transform duration-150",
-            armsUp && "-translate-y-0.5",
-          )}
+          className="h-7 w-7 object-contain animate-bounce-soft"
         />
       </div>
       <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft">

@@ -2,7 +2,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { User } from "lucide-react";
-import junimoStar from "@/assets/junimo-star.png";
 
 interface ChatMessageProps {
   message: string;
@@ -10,8 +9,6 @@ interface ChatMessageProps {
   timestamp?: Date;
   /** Junimo desta conversa (mesma cor do item no sidebar). */
   assistantAvatar: string;
-  /** Resposta acabou de chegar nesta sessão: "ta-da" com o Junimo da estrela. */
-  celebrate?: boolean;
 }
 
 // Classes do @tailwindcss/typography ajustadas pro tamanho de uma bolha de
@@ -33,7 +30,6 @@ export function ChatMessage({
   isUser,
   timestamp,
   assistantAvatar,
-  celebrate,
 }: ChatMessageProps) {
   return (
     <div
@@ -51,14 +47,7 @@ export function ChatMessage({
         {isUser ? (
           <User className="h-4 w-4" />
         ) : (
-          <img
-            src={celebrate ? junimoStar : assistantAvatar}
-            alt=""
-            className={cn(
-              "h-6 w-6 object-contain",
-              celebrate && "animate-in zoom-in-50 duration-500",
-            )}
-          />
+          <img src={assistantAvatar} alt="" className="h-6 w-6 object-contain" />
         )}
       </div>
 
