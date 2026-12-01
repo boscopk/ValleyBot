@@ -17,12 +17,12 @@ import {
   Trash2,
   LogOut,
   LogIn,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useChatHistory, useDeleteChat } from "@/hooks/useChat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import junimo from "@/assets/junimo.png";
 
 export function AppSidebar() {
   const navigate = useNavigate();
@@ -51,8 +51,8 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-3">
         <div className="flex items-center gap-3 rounded-2xl bg-card/95 p-3 shadow-soft">
-          <div className="p-2 bg-gradient-farm rounded-xl shadow-soft">
-            <Sparkles className="h-5 w-5 text-white" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+            <img src={junimo} alt="" className="h-7 w-7 object-contain" />
           </div>
           <div>
             <h1 className="font-display text-base font-semibold text-foreground">ValleyBot</h1>

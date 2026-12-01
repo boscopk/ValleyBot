@@ -1,5 +1,6 @@
-import { Sparkles, Sprout, Heart, Pickaxe, Coins, type LucideIcon } from "lucide-react";
+import { Sprout, Heart, Pickaxe, Coins, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import junimo from "@/assets/junimo.png";
 
 interface Suggestion {
   icon: LucideIcon;
@@ -43,8 +44,8 @@ interface ChatEmptyStateProps {
 export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-farm shadow-glow">
-        <Sparkles className="h-7 w-7 text-white" />
+      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-card shadow-glow">
+        <img src={junimo} alt="" className="h-14 w-14 object-contain animate-bounce-soft" />
       </div>
 
       <div className="space-y-1.5">

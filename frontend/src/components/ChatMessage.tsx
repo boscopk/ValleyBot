@@ -1,7 +1,8 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
-import { User, Bot } from "lucide-react";
+import { User } from "lucide-react";
+import junimo from "@/assets/junimo.png";
 
 interface ChatMessageProps {
   message: string;
@@ -34,12 +35,14 @@ export function ChatMessage({ message, isUser, timestamp }: ChatMessageProps) {
       <div
         className={cn(
           "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-soft",
-          isUser
-            ? "bg-chat-user text-chat-user-foreground"
-            : "bg-gradient-farm text-white",
+          isUser ? "bg-chat-user text-chat-user-foreground" : "bg-card",
         )}
       >
-        {isUser ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
+        {isUser ? (
+          <User className="h-4 w-4" />
+        ) : (
+          <img src={junimo} alt="" className="h-6 w-6 object-contain" />
+        )}
       </div>
 
       <div className={cn("flex flex-col max-w-[80%]", isUser ? "items-end" : "items-start")}>
