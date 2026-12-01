@@ -5,4 +5,7 @@ export const qk = {
   profile: ['auth', 'me'] as const,
   suggestions: ['chat', 'suggestions'] as const,
   adminFeedback: (status?: string) => ['admin', 'feedback', status ?? 'all'] as const,
+  adminStats: ['admin', 'stats'] as const,
+  adminUsers: ['admin', 'users'] as const,
+  adminDonations: ['admin', 'donations'] as const,
 };

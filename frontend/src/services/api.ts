@@ -82,6 +82,39 @@ export interface Feedback {
   updated_at: string | null;
 }
 
+/** Retorno de GET /api/v1/admin/stats — só contadores momentâneos, sem série temporal. */
+export interface SystemStats {
+  total_users: number;
+  total_chats: number;
+  total_messages: number;
+}
+
+/** Retorno de GET /api/v1/admin/donations. */
+export interface Donation {
+  id: string | null;
+  user_id: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  payment_method: string;
+  created_at: string | null;
+}
+
+/** Retorno de GET /api/v1/admin/users — mais rico que o `User` de /auth/me. */
+export interface AdminUserProfile {
+  id: string;
+  email: string;
+  username: string;
+  avatar_url: string | null;
+  bio: string | null;
+  is_admin: boolean;
+  provider: string | null;
+  created_at: string;
+  last_login: string | null;
+  total_messages: number;
+  total_sessions: number;
+}
+
 // ---------------------------------------------------------------------------
 // Erro tipado
 // ---------------------------------------------------------------------------
@@ -267,6 +300,18 @@ class ApiService {
   }
 
   // ---- Admin (exige sessão + is_admin) --------------------------------------
+
+  getAdminStats(): Promise<SystemStats> {
+    return this.request<SystemStats>('/admin/stats');
+  }
+
+  getAdminUsers(limit = 100): Promise<AdminUserProfile[]> {
+    return this.request<AdminUserProfile[]>(`/admin/users?limit=${limit}`);
+  }
+
+  getAdminDonations(limit = 100): Promise<Donation[]> {
+    return this.request<Donation[]>(`/admin/donations?limit=${limit}`);
+  }
 
   getAdminFeedback(status?: string): Promise<Feedback[]> {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';

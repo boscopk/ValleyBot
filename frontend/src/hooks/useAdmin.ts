@@ -15,6 +15,34 @@ export function useAdminFeedback(status?: string) {
   });
 }
 
+/** Contadores gerais (sem série temporal — o back só expõe o total atual). */
+export function useAdminStats() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminStats,
+    queryFn: () => apiService.getAdminStats(),
+    enabled: !!user?.is_admin,
+  });
+}
+
+export function useAdminUsers() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminUsers,
+    queryFn: () => apiService.getAdminUsers(),
+    enabled: !!user?.is_admin,
+  });
+}
+
+export function useAdminDonations() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminDonations,
+    queryFn: () => apiService.getAdminDonations(),
+    enabled: !!user?.is_admin,
+  });
+}
+
 export function useUpdateFeedbackStatus() {
   const queryClient = useQueryClient();
   return useMutation({

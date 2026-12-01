@@ -1,22 +1,18 @@
 import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Bug, Lightbulb, MessageCircle, Loader2, CheckCircle2, RotateCcw } from "lucide-react";
+import { Loader2, CheckCircle2, RotateCcw } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAdminFeedback, useUpdateFeedbackStatus } from "@/hooks/useAdmin";
+import { AdminNav } from "@/components/AdminNav";
+import { TYPE_META } from "@/lib/feedbackTypes";
 import type { Feedback } from "@/services/api";
 import { cn } from "@/lib/utils";
 import farmBackground from "@/assets/farm-background.jpg";
-
-const TYPE_META: Record<string, { label: string; icon: typeof Bug; className: string }> = {
-  bug: { label: "Bug", icon: Bug, className: "bg-destructive/10 text-destructive" },
-  feature: { label: "Sugestão", icon: Lightbulb, className: "bg-primary/10 text-primary" },
-  general: { label: "Geral", icon: MessageCircle, className: "bg-harvest/10 text-harvest" },
-};
 
 const FILTERS = [
   { value: "all", label: "Todos" },
@@ -94,6 +90,8 @@ const AdminFeedback = () => {
       <div className="absolute inset-0 bg-paper-grain" />
 
       <div className="relative z-10 mx-auto max-w-3xl space-y-6 p-6">
+        <AdminNav />
+
         <div className="space-y-1">
           <h1 className="scroll-title mx-3 inline-block px-6 py-2 font-display text-xl font-semibold">
             Feedbacks
