@@ -11,6 +11,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -115,25 +120,34 @@ export function AppSidebar() {
                         className="h-auto rounded-xl border-sidebar-ring bg-sidebar-accent px-2.5 py-2 text-sm text-sidebar-foreground"
                       />
                     ) : (
-                      <SidebarMenuButton
-                        onClick={() => navigate(`/chat/${chat.id}`)}
-                        className={cn(
-                          "w-full text-left p-2.5 pr-8 rounded-xl hover:bg-sidebar-accent transition-colors cursor-pointer text-sidebar-foreground",
-                          activeChatId === chat.id && "bg-sidebar-accent",
-                        )}
-                        title={chat.title}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <img
-                            src={junimoForChat(chat.id)}
-                            alt=""
-                            className="h-5 w-5 object-contain flex-shrink-0"
-                          />
-                          <p className="flex-1 min-w-0 truncate text-sm">
-                            {chat.title}
-                          </p>
-                        </div>
-                      </SidebarMenuButton>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <SidebarMenuButton
+                            onClick={() => navigate(`/chat/${chat.id}`)}
+                            className={cn(
+                              "w-full text-left p-2.5 pr-8 rounded-xl hover:bg-sidebar-accent transition-colors cursor-pointer text-sidebar-foreground",
+                              activeChatId === chat.id && "bg-sidebar-accent",
+                            )}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img
+                                src={junimoForChat(chat.id)}
+                                alt=""
+                                className="h-5 w-5 object-contain flex-shrink-0"
+                              />
+                              <p className="flex-1 min-w-0 truncate text-sm">
+                                {chat.title}
+                              </p>
+                            </div>
+                          </SidebarMenuButton>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="right"
+                          className="max-w-[260px] border-wood-frame bg-wood text-sidebar-foreground"
+                        >
+                          {chat.title}
+                        </TooltipContent>
+                      </Tooltip>
                     )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
