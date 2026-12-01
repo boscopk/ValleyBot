@@ -25,6 +25,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import {
   MessageSquarePlus,
@@ -78,13 +79,19 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-3">
-        <div className="flex items-center gap-3 rounded-2xl panel-wood p-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card/90">
-            <img src={junimo} alt="" className="h-7 w-7 object-contain" />
-          </div>
-          <div>
-            <h1 className="font-display text-base font-semibold text-wood-ink">ValleyBot</h1>
-            <p className="text-xs text-wood-ink/70">Assistente Stardew Valley</p>
+        <div className="flex items-center gap-2">
+          {/* Fica na própria sidebar (como no Claude) em vez de preso na
+              barra de conteúdo — essa aqui some quando não há conversa
+              ativa, então o botão de esconder/mostrar não pode morar lá. */}
+          <SidebarTrigger className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+          <div className="flex flex-1 items-center gap-3 rounded-2xl panel-wood p-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card/90">
+              <img src={junimo} alt="" className="h-7 w-7 object-contain" />
+            </div>
+            <div>
+              <h1 className="font-display text-base font-semibold text-wood-ink">ValleyBot</h1>
+              <p className="text-xs text-wood-ink/70">Assistente Stardew Valley</p>
+            </div>
           </div>
         </div>
       </SidebarHeader>
