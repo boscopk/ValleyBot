@@ -35,7 +35,11 @@ export function StardewChat() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3rem)] bg-gradient-sky relative overflow-hidden">
+    <div className="flex flex-col h-full bg-gradient-sky relative overflow-hidden">
+      {/* h-full (não mais um calc(100vh-3rem) fixo): o header some quando
+          não há conversa ativa, então a altura do header passou a ser
+          variável — o <main> flex-1 em App.tsx já entrega a altura certa
+          independente disso. */}
       {/* Background Image */}
       <div
         className="absolute inset-0 opacity-10 bg-cover bg-center bg-no-repeat"

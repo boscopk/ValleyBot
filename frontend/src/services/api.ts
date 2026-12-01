@@ -70,6 +70,51 @@ export interface DonationPayload {
   payment_method: string;
 }
 
+/** Retorno de GET /api/v1/admin/feedback. */
+export interface Feedback {
+  id: string;
+  user_id: string;
+  content: string;
+  type: 'bug' | 'feature' | 'general' | string;
+  title: string | null;
+  status: string;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/** Retorno de GET /api/v1/admin/stats — só contadores momentâneos, sem série temporal. */
+export interface SystemStats {
+  total_users: number;
+  total_chats: number;
+  total_messages: number;
+}
+
+/** Retorno de GET /api/v1/admin/donations. */
+export interface Donation {
+  id: string | null;
+  user_id: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  payment_method: string;
+  created_at: string | null;
+}
+
+/** Retorno de GET /api/v1/admin/users — mais rico que o `User` de /auth/me. */
+export interface AdminUserProfile {
+  id: string;
+  email: string;
+  username: string;
+  avatar_url: string | null;
+  bio: string | null;
+  is_admin: boolean;
+  provider: string | null;
+  created_at: string;
+  last_login: string | null;
+  total_messages: number;
+  total_sessions: number;
+}
+
 // ---------------------------------------------------------------------------
 // Erro tipado
 // ---------------------------------------------------------------------------
@@ -251,6 +296,35 @@ class ApiService {
     return this.request<ChatHistory>(`/chat/history/${chatId}`, {
       method: 'PATCH',
       body: JSON.stringify({ title }),
+    });
+  }
+
+  // ---- Admin (exige sessão + is_admin) --------------------------------------
+
+  getAdminStats(): Promise<SystemStats> {
+    return this.request<SystemStats>('/admin/stats');
+  }
+
+  getAdminUsers(limit = 100): Promise<AdminUserProfile[]> {
+    return this.request<AdminUserProfile[]>(`/admin/users?limit=${limit}`);
+  }
+
+  getAdminDonations(limit = 100): Promise<Donation[]> {
+    return this.request<Donation[]>(`/admin/donations?limit=${limit}`);
+  }
+
+  getAdminFeedback(status?: string): Promise<Feedback[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<Feedback[]>(`/admin/feedback${query}`);
+  }
+
+  /** `status` vai na query string (não no corpo) — contrato do back. */
+  updateFeedbackStatus(
+    feedbackId: string,
+    status: string,
+  ): Promise<{ status: string; feedback_id: string }> {
+    return this.request(`/admin/feedback/${feedbackId}?status=${encodeURIComponent(status)}`, {
+      method: 'PUT',
     });
   }
 }
