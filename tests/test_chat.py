@@ -47,6 +47,23 @@ def test_authenticated_send_persists(client, auth_as, mock_llm, mock_supabase):
     assert mock_supabase["create_message"].await_count == 2
 
 
+def test_send_with_unknown_chat_id_is_403(client, auth_as, mock_llm, mock_supabase):
+    auth_as(FAKE_USER)
+    mock_supabase["get_user_chats"].return_value = []  # nenhum chat é do usuário
+    r = client.post(SEND, json={"message": "continua aí", "chat_id": "chat-velho-inexistente"})
+    assert r.status_code == 403
+    mock_supabase["create_message"].assert_not_awaited()
+
+
+def test_send_with_owned_chat_id_continues(client, auth_as, mock_llm, mock_supabase):
+    auth_as(FAKE_USER)
+    mock_supabase["get_user_chats"].return_value = [{"id": "chat-1"}]
+    r = client.post(SEND, json={"message": "continua aí", "chat_id": "chat-1"})
+    assert r.status_code == 200
+    assert r.json()["chat_id"] == "chat-1"
+    mock_supabase["create_chat"].assert_not_awaited()
+
+
 def test_ingame_requires_token(client, mock_llm, monkeypatch):
     monkeypatch.setattr("backend.chat.routes.settings.MOD_API_TOKEN", "segredo")
     assert client.post("/api/v1/chat/ingame", json={"message": "oi"}).status_code == 401

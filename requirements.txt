@@ -18,7 +18,9 @@ nltk>=3.8
 beautifulsoup4>=4.12
 requests>=2.31
 
-# --- LLM (só o provedor escolhido em LLM_PROVIDER precisa estar instalado) ---
+# --- LLM (só o provedor escolhido em LLM_PROVIDER/LLM_FALLBACK_PROVIDER precisa
+# estar instalado) ---
 google-genai>=0.3
 openai>=1.30
 anthropic>=0.34
+groq>=0.11

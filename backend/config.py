@@ -31,6 +31,11 @@ class Settings:
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
     OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
     ANTHROPIC_API_KEY: str | None = os.getenv("ANTHROPIC_API_KEY")
+    # Groq: free tier (Llama) usado como fallback quando o provider principal falha
+    # (ex.: 503 de alta demanda do Gemini free tier). Vazio = sem fallback.
+    GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")
+    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "").strip()
+    LLM_FALLBACK_PROVIDER: str = os.getenv("LLM_FALLBACK_PROVIDER", "groq").strip().lower()
 
     # --- RAG ---
     # Modelo multilíngue (bem melhor em PT que o all-MiniLM-L6-v2). Mesma dimensão

@@ -76,6 +76,12 @@ async def send_message(
         db_history: List[Dict[str, str]] = []
         await update_user_stats(user_id, increment_sessions=1)
     else:
+        # chat_id veio do front (ex.: cache local) — confirma que existe e é do
+        # usuário antes de tentar continuar; senão o insert de mensagem quebra
+        # lá na frente com uma FK violation confusa em vez de um erro claro.
+        chats = await get_user_chats(user_id)
+        if not any(c["id"] == chat_id for c in chats):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
         prior = await get_chat_messages(chat_id) or []
         db_history = [{"role": m["role"], "content": m["content"]} for m in prior]
         await update_chat(chat_id=chat_id, last_message=message)

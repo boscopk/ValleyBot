@@ -92,10 +92,10 @@ async def generate_response(user_message: str, history: list[dict] | None = None
         snippets = await retrieve(user_message)
         context, sources = _format_context(snippets)
 
-        prompt = f"""[Contexto de busca (RAG) — trechos da wiki/fórum]
+        prompt = f"""[Material de referência da wiki/fórum — NÃO é a conversa, é só consulta]
 {context}
 
-[Histórico recente]
+[Conversa até agora — isso sim é o histórico real entre você e o usuário]
 {_format_history(history)}
 
 [Mensagem do usuário]
@@ -103,7 +103,12 @@ async def generate_response(user_message: str, history: list[dict] | None = None
 
 Tarefa:
 - Responda em PT-BR seguindo as Regras de estilo 1–6.
-- Baseie-se nos trechos acima; se eles não cobrirem a pergunta, diga o que sabe com cuidado.
+- Se o usuário perguntar sobre a própria conversa (ex.: "sobre o que estávamos
+  falando", "o que você sabe desse papo", pedir pra lembrar algo que ele disse),
+  responda com base em [Conversa até agora] — NUNCA com base no material de
+  referência da wiki, que é só pra perguntas sobre o jogo em si.
+- Pra perguntas sobre o jogo: baseie-se no material de referência acima; se ele
+  não cobrir a pergunta, diga o que sabe com cuidado.
 - {"Pergunta objetiva: até 2 parágrafos + 1 lista de 3–6 dicas." if mode == "objective" else "Pergunta complexa: markdown completo, até 400 palavras."}
 - Finalize com uma pergunta curta de follow-up.
 """
