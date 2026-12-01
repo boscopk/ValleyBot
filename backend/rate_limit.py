@@ -43,8 +43,13 @@ class SlidingWindowLimiter:
 
 
 guest_chat_limiter = SlidingWindowLimiter(settings.GUEST_RATE_LIMIT)
+auth_chat_limiter = SlidingWindowLimiter(settings.AUTH_RATE_LIMIT)
 
 
 def enforce_guest_chat_limit(request: Request) -> None:
     client = request.client.host if request.client else "unknown"
     guest_chat_limiter.check(f"guest_chat:{client}")
+
+
+def enforce_auth_chat_limit(user_id: str) -> None:
+    auth_chat_limiter.check(f"auth_chat:{user_id}")

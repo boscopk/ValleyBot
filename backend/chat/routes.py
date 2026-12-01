@@ -25,13 +25,14 @@ from backend.models import (
     ChatSendResponse,
     Message,
 )
-from backend.rate_limit import enforce_guest_chat_limit
+from backend.rate_limit import enforce_auth_chat_limit, enforce_guest_chat_limit
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 _GUEST_429 = {
     status.HTTP_429_TOO_MANY_REQUESTS: {
-        "description": "Rate limit de visitante atingido. Header `Retry-After` indica os segundos."
+        "description": "Rate limit atingido (visitante por IP, logado por usuário). "
+        "Header `Retry-After` indica os segundos."
     }
 }
 _CHAT_403 = {status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}}
@@ -49,10 +50,11 @@ async def _assert_owns_chat(user_id: str, chat_id: str) -> None:
     summary="Envia uma mensagem e recebe a resposta do assistente",
     description=(
         "**Visitante** (sem `Authorization`): responde sem persistir nada, sujeito a "
-        "rate limit por IP. O front pode mandar `history` para dar contexto.\n\n"
+        "rate limit por IP. O front pode mandar `history` para dar contexto "
+        "(máx. 20 turnos, 2000 caracteres cada).\n\n"
         "**Logado** (`Authorization: Bearer <token do Supabase>`): cria/atualiza o "
         "chat, salva as mensagens e as estatísticas; o histórico vem do banco e "
-        "`chat_id` continua uma conversa existente."
+        "`chat_id` continua uma conversa existente. Sujeito a rate limit por usuário."
     ),
     responses=_GUEST_429,
 )
@@ -65,14 +67,17 @@ async def send_message(
     if not message:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mensagem vazia")
 
-    # 1) Visitante → rate limit e resposta efêmera
+    # 1) Visitante → rate limit por IP e resposta efêmera
     if not current_user:
         enforce_guest_chat_limit(request)
-        assistant_response = await generate_response(message, history=payload.history)
+        guest_history = [t.model_dump() for t in payload.history] if payload.history else None
+        assistant_response = await generate_response(message, history=guest_history)
         return {"response": assistant_response, "chat_id": None, "guest": True}
 
-    # 2) Usuário autenticado
+    # 2) Usuário autenticado → rate limit por usuário (conta é grátis e trivial
+    # de criar; sem isso não tinha limite nenhum aqui, só o de visitante por IP)
     user_id = current_user["id"]
+    enforce_auth_chat_limit(user_id)
     chat_id = payload.chat_id
 
     is_new_chat = not chat_id
