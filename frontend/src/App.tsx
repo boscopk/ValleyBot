@@ -4,7 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Outlet, useMatch, useNavigate } from "react-router-dom";
-import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -16,7 +16,7 @@ import { ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { PageLoader } from "@/components/PageLoader";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { ChatProvider } from "@/contexts/ChatContext";
+import { ChatProvider, useChat } from "@/contexts/ChatContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useChatHistory, useRenameChat, useDeleteChat } from "@/hooks/useChat";
 import { useResizableSidebar } from "@/hooks/useResizableSidebar";
@@ -38,24 +38,40 @@ const queryClient = new QueryClient({
 });
 
 /**
- * Barra com o nome da conversa ativa — some por completo fora de um chat (o
- * botão de abrir/fechar a sidebar mora na própria sidebar agora, igual ao
- * Claude, então essa barra não precisa existir só pra carregar esse botão).
+ * Barra com o nome da conversa ativa. Duas coisas decidem se ela aparece:
+ *
+ * - Trigger da sidebar: só aqui quando a sidebar está FECHADA — aberta, o
+ *   botão mora no próprio header da sidebar (igual Claude). Fechada, precisa
+ *   de um jeito visível de reabrir (clicar na borda também funciona, mas não
+ *   é descobrível sozinho).
+ * - Título: aparece sempre que há uma conversa em andamento — isso inclui
+ *   visitante (sem chat_id persistido, `messages` vem do ChatContext) e não
+ *   só quando a conversa já tem entrada em `chatHistory` (que só existe
+ *   logado). Sem isso, o header sumia assim que alguém sem login mandava a
+ *   primeira mensagem, ou durante a janela entre criar um chat novo e o
+ *   /chat/history revalidar — ficava tudo "uma coisa só" sem separação do
+ *   topo, que era exatamente o que não devia acontecer.
  */
 function AppHeader() {
   const navigate = useNavigate();
+  const { open } = useSidebar();
   const match = useMatch("/chat/:chatId");
   const chatId = match?.params.chatId;
+  const { messages } = useChat();
   const { data: chatHistory } = useChatHistory();
   const chat = chatId ? chatHistory?.find((c) => c.id === chatId) : undefined;
   const renameChat = useRenameChat();
   const deleteChat = useDeleteChat();
   const [isEditing, setIsEditing] = useState(false);
 
-  if (!chat) return null;
+  const showTrigger = !open;
+  const hasActiveConversation = !!chatId || messages.length > 0;
+
+  if (!showTrigger && !hasActiveConversation) return null;
 
   const commitRename = (rawTitle: string) => {
     setIsEditing(false);
+    if (!chat) return;
     const title = rawTitle.trim();
     if (!title || title === chat.title) return;
     renameChat.mutate({ id: chat.id, title });
@@ -63,44 +79,53 @@ function AppHeader() {
 
   return (
     <header className="h-12 flex items-center gap-2 border-b border-border/60 bg-background/80 px-3 backdrop-blur-sm">
-      {isEditing ? (
-        <Input
-          autoFocus
-          defaultValue={chat.title}
-          onBlur={(e) => commitRename(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setIsEditing(false);
-          }}
-          onClick={(e) => e.stopPropagation()}
-          className="h-7 max-w-xs text-sm"
-        />
-      ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex min-w-0 max-w-xs items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium text-foreground hover:bg-accent/50"
-            >
-              <span className="truncate font-display">{chat.title}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => setIsEditing(true)}>
-              <Pencil className="h-4 w-4 mr-2" />
-              Renomear
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => deleteChat.mutate(chat.id, { onSuccess: () => navigate("/") })}
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Excluir
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      {showTrigger && <SidebarTrigger />}
+      {hasActiveConversation &&
+        (isEditing && chat ? (
+          <Input
+            autoFocus
+            defaultValue={chat.title}
+            onBlur={(e) => commitRename(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") setIsEditing(false);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="h-7 max-w-xs text-sm"
+          />
+        ) : chat ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex min-w-0 max-w-xs items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium text-foreground hover:bg-accent/50"
+              >
+                <span className="truncate font-display">{chat.title}</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                <Pencil className="h-4 w-4 mr-2" />
+                Renomear
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => deleteChat.mutate(chat.id, { onSuccess: () => navigate("/") })}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Excluir
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          // Conversa em andamento mas sem entrada em chatHistory ainda —
+          // visitante (nunca vai ter) ou chat novo (aparece assim que o
+          // invalidateQueries do ChatContext resolver).
+          <span className="truncate px-1.5 font-display text-sm font-medium text-foreground">
+            Conversa
+          </span>
+        ))}
     </header>
   );
 }
@@ -150,19 +175,20 @@ const AppLayout = () => {
             "espaçador" em fluxo normal logo depois dele). */}
         <SidebarResizeHandle wrapperRef={wrapperRef} startResize={startResize} />
         <div className="flex-1 flex flex-col">
-          <AppHeader />
-          <main className="flex-1 flex flex-col min-h-0">
-            {/* ChatProvider mora aqui, acima do <Outlet>, de propósito: "/" e
-                "/chat/:chatId" são <Route>s diferentes, então o componente de
-                página remonta ao navegar entre elas — qualquer estado da
-                conversa guardado nele se perderia. Aqui ele sobrevive porque
-                AppLayout não remonta (é a rota de layout). */}
-            <ChatProvider>
+          {/* ChatProvider mora aqui, acima do <Outlet> E do AppHeader (que
+              também lê `messages` dele pra saber se mostra o título), de
+              propósito: "/" e "/chat/:chatId" são <Route>s diferentes, então
+              o componente de página remonta ao navegar entre elas — qualquer
+              estado da conversa guardado nele se perderia. Aqui ele sobrevive
+              porque AppLayout não remonta (é a rota de layout). */}
+          <ChatProvider>
+            <AppHeader />
+            <main className="flex-1 flex flex-col min-h-0">
               <Suspense fallback={<PageLoader />}>
                 <Outlet />
               </Suspense>
-            </ChatProvider>
-          </main>
+            </main>
+          </ChatProvider>
         </div>
       </div>
     </SidebarProvider>
