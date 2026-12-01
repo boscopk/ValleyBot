@@ -107,7 +107,7 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
   }, [data, fallback]);
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12 text-center">
+    <div className="flex flex-1 -translate-y-12 flex-col items-center justify-center gap-6 px-4 py-12 text-center">
       <div className="flex h-20 w-20 items-center justify-center rounded-full bg-card shadow-glow">
         <img src={junimo} alt="" className="h-14 w-14 object-contain animate-bounce-soft" />
       </div>
