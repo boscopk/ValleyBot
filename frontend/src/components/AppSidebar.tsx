@@ -1,7 +1,15 @@
+import { useState } from "react";
 import { useNavigate, useMatch } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -14,12 +22,14 @@ import {
 import {
   MessageSquarePlus,
   MessageSquare,
+  MoreVertical,
+  Pencil,
   Trash2,
   LogOut,
   LogIn,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useChatHistory, useDeleteChat } from "@/hooks/useChat";
+import { useChatHistory, useDeleteChat, useRenameChat } from "@/hooks/useChat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import junimo from "@/assets/junimo.png";
@@ -33,6 +43,8 @@ export function AppSidebar() {
 
   const { data: chatHistory = [], isLoading } = useChatHistory();
   const deleteChat = useDeleteChat();
+  const renameChat = useRenameChat();
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -43,6 +55,13 @@ export function AppSidebar() {
     });
   };
 
+  const commitRename = (id: string, rawTitle: string, originalTitle: string) => {
+    setEditingId(null);
+    const title = rawTitle.trim();
+    if (!title || title === originalTitle) return;
+    renameChat.mutate({ id, title });
+  };
+
   const handleLogout = async () => {
     await signOut();
     navigate("/auth");
@@ -51,13 +70,13 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-3">
-        <div className="flex items-center gap-3 rounded-2xl bg-card/95 p-3 shadow-soft">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+        <div className="flex items-center gap-3 rounded-2xl bg-wood-grain p-3 shadow-soft border-wood-frame">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card/90">
             <img src={junimo} alt="" className="h-7 w-7 object-contain" />
           </div>
           <div>
-            <h1 className="font-display text-base font-semibold text-foreground">ValleyBot</h1>
-            <p className="text-xs text-muted-foreground">Assistente Stardew Valley</p>
+            <h1 className="font-display text-base font-semibold text-sidebar-foreground">ValleyBot</h1>
+            <p className="text-xs text-sidebar-foreground/70">Assistente Stardew Valley</p>
           </div>
         </div>
       </SidebarHeader>
@@ -67,7 +86,7 @@ export function AppSidebar() {
         <div className="p-3">
           <Button
             onClick={() => navigate("/")}
-            className="w-full justify-start gap-2 bg-gradient-harvest text-accent-foreground hover:shadow-glow transition-smooth"
+            className="w-full justify-start gap-2 bg-wood text-sidebar-foreground border-wood-frame hover:bg-wood-light hover:shadow-glow transition-smooth"
           >
             <MessageSquarePlus className="h-4 w-4" />
             Nova Conversa
@@ -83,33 +102,64 @@ export function AppSidebar() {
               <div className="space-y-1">
                 {chatHistory.map((chat) => (
                   <div key={chat.id} className="group relative">
-                    <SidebarMenuButton
-                      onClick={() => navigate(`/chat/${chat.id}`)}
-                      className={cn(
-                        "w-full text-left p-2.5 pr-8 rounded-xl hover:bg-sidebar-accent transition-colors cursor-pointer text-sidebar-foreground",
-                        activeChatId === chat.id && "bg-sidebar-accent",
-                      )}
-                      title={chat.title}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <img
-                          src={junimoForChat(chat.id)}
-                          alt=""
-                          className="h-5 w-5 object-contain flex-shrink-0"
-                        />
-                        <p className="flex-1 min-w-0 truncate text-sm">
-                          {chat.title}
-                        </p>
-                      </div>
-                    </SidebarMenuButton>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => handleDelete(chat.id, e)}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-transparent hover:text-destructive"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                    {editingId === chat.id ? (
+                      <Input
+                        autoFocus
+                        defaultValue={chat.title}
+                        onBlur={(e) => commitRename(chat.id, e.target.value, chat.title)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                          if (e.key === "Escape") setEditingId(null);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="h-auto rounded-xl border-sidebar-ring bg-sidebar-accent px-2.5 py-2 text-sm text-sidebar-foreground"
+                      />
+                    ) : (
+                      <SidebarMenuButton
+                        onClick={() => navigate(`/chat/${chat.id}`)}
+                        className={cn(
+                          "w-full text-left p-2.5 pr-8 rounded-xl hover:bg-sidebar-accent transition-colors cursor-pointer text-sidebar-foreground",
+                          activeChatId === chat.id && "bg-sidebar-accent",
+                        )}
+                        title={chat.title}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={junimoForChat(chat.id)}
+                            alt=""
+                            className="h-5 w-5 object-contain flex-shrink-0"
+                          />
+                          <p className="flex-1 min-w-0 truncate text-sm">
+                            {chat.title}
+                          </p>
+                        </div>
+                      </SidebarMenuButton>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100 transition-opacity p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                        >
+                          <MoreVertical className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setEditingId(chat.id)}>
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Renomear
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={(e) => handleDelete(chat.id, e)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Excluir
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 ))}
 

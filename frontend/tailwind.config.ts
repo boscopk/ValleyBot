@@ -67,6 +67,11 @@ export default {
 					foreground: 'hsl(var(--accent-berry-foreground))'
 				},
 				harvest: 'hsl(var(--accent-strong))',
+				wood: {
+					DEFAULT: 'hsl(var(--wood))',
+					dark: 'hsl(var(--wood-dark))',
+					light: 'hsl(var(--wood-light))'
+				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
 					foreground: 'hsl(var(--sidebar-foreground))',

@@ -37,7 +37,7 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
           placeholder="Pergunte sobre Stardew Valley..."
           disabled={isLoading}
           className={cn(
-            "pr-12 rounded-full border-2 focus:border-primary/50 focus:ring-primary/20",
+            "pr-12 rounded-full border-2 border-wood/30 focus:border-primary/50 focus:ring-primary/20",
             "transition-smooth placeholder:text-muted-foreground/70"
           )}
         />

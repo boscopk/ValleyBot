@@ -49,6 +49,12 @@
 
     --radius: 1rem;
 
+    /* Madeira — moldura/painel "cozy", inspirada nos menus de madeira do
+       próprio Stardew (tom, não os sprites exatos do jogo) */
+    --wood: 28 38% 34%;
+    --wood-dark: 24 42% 18%;
+    --wood-light: 34 40% 48%;
+
     /* Sidebar — trilha verde-escura "cozy", separada do conteúdo claro */
     --sidebar-background: 100 30% 16%;
     --sidebar-foreground: 45 30% 95%;
@@ -113,6 +119,10 @@
     --input: 25 10% 18%;
     --ring: 100 30% 58%;
 
+    --wood: 28 30% 24%;
+    --wood-dark: 24 35% 12%;
+    --wood-light: 34 28% 34%;
+
     /* Sidebar — ainda mais fechada que o fundo escuro, pra se destacar */
     --sidebar-background: 100 18% 9%;
     --sidebar-foreground: 45 20% 90%;
@@ -157,5 +167,28 @@
       transparent 0
     );
     background-size: 20px 20px;
+  }
+
+  /* Veio de madeira — listras diagonais sutis em tons de --wood, pra dar
+     textura de "painel de madeira" sem precisar de imagem (CSS puro). */
+  .bg-wood-grain {
+    background-image: repeating-linear-gradient(
+      115deg,
+      hsl(var(--wood-dark) / 0.35) 0px,
+      hsl(var(--wood-dark) / 0.35) 2px,
+      hsl(var(--wood-light) / 0.18) 2px,
+      hsl(var(--wood-light) / 0.18) 5px,
+      transparent 5px,
+      transparent 13px
+    );
+    background-color: hsl(var(--wood));
+  }
+
+  /* Borda "de moldura": linha escura embaixo simulando o degrau de uma
+     tábua/botão de madeira entalhado. */
+  .border-wood-frame {
+    border: 2px solid hsl(var(--wood));
+    border-bottom-width: 4px;
+    border-bottom-color: hsl(var(--wood-dark));
   }
 }

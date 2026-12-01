@@ -30,7 +30,7 @@ const AppLayout = () => (
     <div className="flex min-h-screen w-full">
       <AppSidebar />
       <div className="flex-1 flex flex-col">
-        <header className="h-12 flex items-center gap-2 border-b bg-card/90 px-2 shadow-sm backdrop-blur-sm">
+        <header className="h-12 flex items-center gap-2 border-b-[3px] border-wood bg-card/90 px-2 shadow-sm backdrop-blur-sm">
           <SidebarTrigger />
           <span className="font-display text-base font-semibold text-foreground">ValleyBot</span>
         </header>
