@@ -72,6 +72,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // estado que já tem a conversa.
   const skipNextLoad = useRef<string | null>(null);
 
+  // Atualizar/fechar a aba enquanto uma mensagem está em trânsito cancela a
+  // requisição no navegador — o cliente nunca fica sabendo da resposta (nem
+  // do chat_id, se for uma conversa nova). Avisa antes de deixar isso acontecer.
+  useEffect(() => {
+    if (!isSending) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isSending]);
+
   useEffect(() => {
     if (authLoading) return;
 
