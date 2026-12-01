@@ -2,7 +2,15 @@ name: tests
 
 on:
   push:
+    paths-ignore:
+      - "frontend/**"
+      - "parked/**"
+      - "**.md"
   pull_request:
+    paths-ignore:
+      - "frontend/**"
+      - "parked/**"
+      - "**.md"
 
 jobs:
   pytest:

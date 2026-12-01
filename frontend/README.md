@@ -1,7 +1,8 @@
 # ValleyBot — front-end
 
 Front-end web do **ValleyBot**, um assistente de Stardew Valley em PT-BR (chat estilo
-ChatGPT, com login e histórico). O back-end é um projeto separado (`../ValleyBot`, FastAPI).
+ChatGPT, com login e histórico). Parte do [monorepo](../README.md); o back-end
+(FastAPI) vive em [`../backend`](../backend).
 
 ## Stack
 
@@ -33,11 +34,12 @@ Copie `.env.example` para `.env` e preencha:
 
 ## Back-end
 
-Contrato consumido por este front: `../ValleyBot/docs/API.md` e `../ValleyBot/docs/openapi.json`.
-Todos os endpoints de negócio ficam sob `/api/v1`. Rodando local:
+Contrato consumido por este front: [`../docs/API.md`](../docs/API.md) e
+[`../docs/openapi.json`](../docs/openapi.json). Todos os endpoints de negócio ficam
+sob `/api/v1`. Rodando local (a partir da raiz do repositório):
 
 ```sh
-cd ../ValleyBot
+cd ..
 uvicorn backend.main:app --reload --port 5000
 ```
 

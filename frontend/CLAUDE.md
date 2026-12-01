@@ -1,9 +1,8 @@
 # ValleyBot — front-end (contexto para o Claude Code)
 
 Front-end web do **ValleyBot**, um assistente de Stardew Valley em PT-BR (chat estilo
-ChatGPT, com login e histórico). O back-end é um projeto separado
-(`../ValleyBot`, FastAPI) e **já está pronto** — esta pasta precisa ser refatorada
-para consumir o contrato novo dele.
+ChatGPT, com login e histórico). Parte do monorepo (ver `../README.md`); o back-end
+(FastAPI) vive em `../backend` e está pronto/estável.
 
 ## Stack
 
@@ -22,7 +21,7 @@ para consumir o contrato novo dele.
 ## O back-end (contrato que o front tem que seguir)
 
 Base URL dev: `http://localhost:5000` · **todos os endpoints de negócio sob `/api/v1`**.
-Referência completa: `../ValleyBot/docs/API.md` e `../ValleyBot/docs/openapi.json`.
+Referência completa: `../docs/API.md` e `../docs/openapi.json`.
 
 ### Autenticação — mudou completamente
 
@@ -79,20 +78,20 @@ remonta ao trocar de página filha. `useChat.ts` ficou só com
 `raw_user_meta_data->>'username'` e `->>'avatar_url'` (Google). Trigger `on auth.users`
 ou criação lazy no primeiro `/auth/me`. Username **não** é único (decisão do usuário).
 
-### Coordenação com o back-end (histórico de chat — 2026-12-01)
-Duas pendências em `/api/v1/chat/history`, front já pronto pros dois:
+### Histórico de chat — resolvido (2026-12-01)
+As duas pendências abaixo já estão implementadas no back, nada pendente daqui:
 
-1. **Renomear conversa.** Falta `PATCH /api/v1/chat/history/{chat_id}`, body
-   `{ "title": string }`, devolve o `ChatHistory` atualizado (ou `{ id, title }`),
-   mesma auth dos outros endpoints de chat. `apiService.renameChat` e
-   `useRenameChat` (`src/hooks/useChat.ts`) já chamam isso — hoje dá 404.
-2. **Título é a mensagem crua, não um resumo.** `ChatHistory.title` hoje parece
-   ser só a primeira mensagem do usuário (fica enorme e sem corte, tipo "Quais
-   os melhores cultivos para o verão?"). O usuário quer um resumo curto (4–8
-   palavras) estilo ChatGPT. Isso só dá pra fazer no back: ao criar o chat,
-   gerar o título com uma chamada curta de LLM resumindo a 1ª troca, em vez de
-   copiar a mensagem. Front só exibe `chat.title` e já trunca/tooltip
-   corretamente — nada a fazer daqui.
+1. **Renomear conversa.** `PATCH /api/v1/chat/history/{chat_id}` existe, body
+   `{ "title": string }`, devolve o `ChatHistory` atualizado. `apiService.renameChat`/
+   `useRenameChat` já funcionam contra esse endpoint.
+2. **Título por resumo.** Ao criar um chat, o back agora gera o título com uma
+   chamada curta de LLM resumindo a 1ª troca (4–8 palavras), em vez de copiar a
+   mensagem crua. Front não precisa mudar nada, só exibe `chat.title`.
+
+### Sugestões da tela inicial
+`GET /api/v1/chat/suggestions` (público) devolve `{ suggestions: string[] }` — 4
+perguntas sorteadas de um pool gerado por LLM e cacheado no back por até 24h. Já
+consumido pelo front (commit "Sugestões vindas do back").
 
 ### Coordenação com o back-end (dashboard admin — 2026-12-01)
 `/admin` (visão geral) hoje só agrega o que já existe: `GET /admin/stats`
@@ -110,7 +109,7 @@ dia) — até lá, o dashboard fica só com os totais de agora.
 ## Rodando o back-end localmente (para testar o front)
 
 ```
-cd ../ValleyBot
+cd ..
 uvicorn backend.main:app --reload --port 5000
 ```
 Docs: http://localhost:5000/docs
