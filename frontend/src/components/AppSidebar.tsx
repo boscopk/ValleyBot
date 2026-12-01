@@ -70,7 +70,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-3">
-        <div className="flex items-center gap-3 rounded-2xl bg-wood-grain p-3 shadow-soft border-wood-frame">
+        <div className="flex items-center gap-3 rounded-2xl panel-wood p-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card/90">
             <img src={junimo} alt="" className="h-7 w-7 object-contain" />
           </div>
@@ -86,7 +86,7 @@ export function AppSidebar() {
         <div className="p-3">
           <Button
             onClick={() => navigate("/")}
-            className="w-full justify-start gap-2 bg-wood text-sidebar-foreground border-wood-frame hover:bg-wood-light hover:shadow-glow transition-smooth"
+            className="w-full justify-start gap-2 rounded-xl panel-wood text-sidebar-foreground hover:brightness-110 transition-smooth"
           >
             <MessageSquarePlus className="h-4 w-4" />
             Nova Conversa
@@ -141,7 +141,11 @@ export function AppSidebar() {
                           variant="ghost"
                           size="sm"
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100 transition-opacity p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                          className={cn(
+                            "absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                            "group-hover:opacity-100 data-[state=open]:opacity-100",
+                            activeChatId === chat.id && "opacity-100",
+                          )}
                         >
                           <MoreVertical className="h-3.5 w-3.5" />
                         </Button>

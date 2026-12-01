@@ -77,7 +77,7 @@ export function StardewChat() {
                   />
                 ))}
 
-                {isSending && <ThinkingIndicator />}
+                {isSending && <ThinkingIndicator avatarSrc={assistantAvatar} />}
               </>
             )}
           </div>
@@ -85,7 +85,7 @@ export function StardewChat() {
       </div>
 
       {/* Input Area */}
-      <div className="relative z-10 bg-card/90 backdrop-blur-sm border-t border-border/50">
+      <div className="relative z-10">
         <div className="container mx-auto max-w-4xl">
           <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
         </div>

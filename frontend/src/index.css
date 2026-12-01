@@ -169,17 +169,17 @@
     background-size: 20px 20px;
   }
 
-  /* Veio de madeira — listras diagonais sutis em tons de --wood, pra dar
-     textura de "painel de madeira" sem precisar de imagem (CSS puro). */
+  /* Veio de madeira — listras diagonais em tons de --wood, pra dar textura
+     de "painel de madeira" sem precisar de imagem (CSS puro). */
   .bg-wood-grain {
     background-image: repeating-linear-gradient(
       115deg,
-      hsl(var(--wood-dark) / 0.35) 0px,
-      hsl(var(--wood-dark) / 0.35) 2px,
-      hsl(var(--wood-light) / 0.18) 2px,
-      hsl(var(--wood-light) / 0.18) 5px,
-      transparent 5px,
-      transparent 13px
+      hsl(var(--wood-dark) / 0.55) 0px,
+      hsl(var(--wood-dark) / 0.55) 3px,
+      hsl(var(--wood-light) / 0.3) 3px,
+      hsl(var(--wood-light) / 0.3) 7px,
+      transparent 7px,
+      transparent 15px
     );
     background-color: hsl(var(--wood));
   }
@@ -190,5 +190,38 @@
     border: 2px solid hsl(var(--wood));
     border-bottom-width: 4px;
     border-bottom-color: hsl(var(--wood-dark));
+  }
+
+  /* Painel de madeira "de verdade": moldura grossa com baixo-relevo
+     (realce em cima, sombra embaixo) + veio, como as caixas de diálogo do
+     próprio Stardew — só que com tom/CSS nosso, não os sprites do jogo. */
+  .panel-wood {
+    background-color: hsl(var(--wood));
+    background-image: repeating-linear-gradient(
+      115deg,
+      hsl(var(--wood-dark) / 0.55) 0px,
+      hsl(var(--wood-dark) / 0.55) 3px,
+      hsl(var(--wood-light) / 0.3) 3px,
+      hsl(var(--wood-light) / 0.3) 7px,
+      transparent 7px,
+      transparent 15px
+    );
+    border: 3px solid hsl(var(--wood-dark));
+    box-shadow:
+      inset 0 2px 0 hsl(var(--wood-light) / 0.55),
+      inset 0 -3px 0 hsl(var(--wood-dark) / 0.5),
+      inset 2px 0 0 hsl(var(--wood-light) / 0.25),
+      inset -2px 0 0 hsl(var(--wood-dark) / 0.35),
+      0 4px 12px hsl(var(--wood-dark) / 0.35);
+  }
+
+  /* Variante clara: borda grossa + baixo-relevo, sem preencher de marrom —
+     pra usar em cima de superfícies claras (cards no conteúdo principal)
+     sem pesar a tela toda. */
+  .border-wood-bevel {
+    border: 3px solid hsl(var(--wood) / 0.7);
+    box-shadow:
+      inset 0 2px 0 hsl(var(--wood-light) / 0.35),
+      inset 0 -2px 0 hsl(var(--wood-dark) / 0.3);
   }
 }

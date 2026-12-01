@@ -8,11 +8,15 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
-import junimoWorking from "@/assets/junimo-working.png";
 
 interface Step {
   icon: LucideIcon;
   text: string;
+}
+
+interface ThinkingIndicatorProps {
+  /** Junimo desta conversa — o mesmo avatar do ChatMessage, só balançando. */
+  avatarSrc: string;
 }
 
 // Frases temáticas que revezam enquanto a resposta não chega — a ideia é o
@@ -28,7 +32,7 @@ const STEPS: Step[] = [
 
 const STEP_DURATION_MS = 2200;
 
-export function ThinkingIndicator() {
+export function ThinkingIndicator({ avatarSrc }: ThinkingIndicatorProps) {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -44,9 +48,9 @@ export function ThinkingIndicator() {
     <div className="flex gap-3 mb-6" aria-live="polite">
       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-card flex items-center justify-center shadow-soft">
         <img
-          src={junimoWorking}
+          src={avatarSrc}
           alt=""
-          className="h-7 w-7 object-contain animate-bounce-soft"
+          className="h-6 w-6 object-contain animate-bounce-soft"
         />
       </div>
       <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft">

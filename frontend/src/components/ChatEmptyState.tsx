@@ -63,7 +63,7 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
             key={label}
             type="button"
             onClick={() => onPick(label)}
-            className="flex items-center gap-3 rounded-2xl border border-wood/25 bg-card/80 px-4 py-3 text-left text-sm text-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-wood/50 hover:bg-card hover:shadow-glow"
+            className="flex items-center gap-3 rounded-2xl border-wood-bevel bg-card px-4 py-3 text-left text-sm text-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow"
           >
             <span
               className={cn(
