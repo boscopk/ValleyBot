@@ -80,8 +80,8 @@ export function AppSidebar() {
             <img src={junimo} alt="" className="h-7 w-7 object-contain" />
           </div>
           <div>
-            <h1 className="font-display text-base font-semibold text-sidebar-foreground">ValleyBot</h1>
-            <p className="text-xs text-sidebar-foreground/70">Assistente Stardew Valley</p>
+            <h1 className="font-display text-base font-semibold text-wood-ink">ValleyBot</h1>
+            <p className="text-xs text-wood-ink/70">Assistente Stardew Valley</p>
           </div>
         </div>
       </SidebarHeader>
@@ -91,7 +91,7 @@ export function AppSidebar() {
         <div className="p-3">
           <Button
             onClick={() => navigate("/")}
-            className="w-full justify-start gap-2 rounded-xl panel-wood text-sidebar-foreground hover:brightness-110 transition-smooth"
+            className="w-full justify-start gap-2 rounded-xl panel-wood text-wood-ink hover:brightness-110 transition-smooth"
           >
             <MessageSquarePlus className="h-4 w-4" />
             Nova Conversa
@@ -143,7 +143,7 @@ export function AppSidebar() {
                         </TooltipTrigger>
                         <TooltipContent
                           side="right"
-                          className="max-w-[260px] border-wood-frame bg-wood text-sidebar-foreground"
+                          className="max-w-[260px] border-wood-frame bg-wood text-wood-ink"
                         >
                           {chat.title}
                         </TooltipContent>

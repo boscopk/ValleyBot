@@ -70,7 +70,8 @@ export default {
 				wood: {
 					DEFAULT: 'hsl(var(--wood))',
 					dark: 'hsl(var(--wood-dark))',
-					light: 'hsl(var(--wood-light))'
+					light: 'hsl(var(--wood-light))',
+					ink: 'hsl(var(--wood-ink))'
 				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',

@@ -31,8 +31,8 @@ const AppLayout = () => (
       <AppSidebar />
       <div className="flex-1 flex flex-col">
         <header className="h-12 flex items-center gap-2 panel-wood px-3">
-          <SidebarTrigger className="text-sidebar-foreground hover:bg-white/10 hover:text-sidebar-foreground" />
-          <span className="font-display text-base font-semibold text-sidebar-foreground">ValleyBot</span>
+          <SidebarTrigger className="text-wood-ink hover:bg-black/10 hover:text-wood-ink" />
+          <span className="font-display text-base font-semibold text-wood-ink">ValleyBot</span>
         </header>
         <main className="flex-1 flex flex-col">
           {/* ChatProvider mora aqui, acima do <Outlet>, de propósito: "/" e
