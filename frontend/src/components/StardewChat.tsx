@@ -1,0 +1,106 @@
+import { useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ChatMessage } from "@/components/ChatMessage";
+import { ChatInput } from "@/components/ChatInput";
+import { ChatEmptyState } from "@/components/ChatEmptyState";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { useChat } from "@/contexts/ChatContext";
+import { Loader2 } from "lucide-react";
+import farmBackground from "@/assets/farm-background.jpg";
+import junimoDefault from "@/assets/junimo.png";
+import { junimoForChat } from "@/lib/junimoVariants";
+
+export function StardewChat() {
+  const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId } =
+    useChat();
+  const navigate = useNavigate();
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const assistantAvatar = activeChatId ? junimoForChat(activeChatId) : junimoDefault;
+
+  const scrollToBottom = () => {
+    const el = scrollAreaRef.current?.querySelector(
+      "[data-radix-scroll-area-viewport]",
+    );
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isSending]);
+
+  const handleSendMessage = async (message: string) => {
+    if (message.trim() === "") return;
+    await sendMessage(message);
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-gradient-sky relative overflow-hidden">
+      {/* h-full (não mais um calc(100vh-3rem) fixo): o header some quando
+          não há conversa ativa, então a altura do header passou a ser
+          variável — o <main> flex-1 em App.tsx já entrega a altura certa
+          independente disso. */}
+      {/* Background Image */}
+      <div
+        className="absolute inset-0 opacity-10 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: `url(${farmBackground})` }}
+      />
+      <div className="absolute inset-0 bg-paper-grain" />
+
+      {isGuest && (
+        <div className="relative z-10 bg-accent/20 border-b border-accent/30 px-4 py-2 text-center text-xs text-muted-foreground">
+          Você está como visitante — as conversas não são salvas.{" "}
+          <button
+            className="text-primary hover:underline"
+            onClick={() => navigate("/auth")}
+          >
+            Entrar
+          </button>
+        </div>
+      )}
+
+      {/* Chat Area */}
+      <div className="flex-1 relative z-10 flex flex-col min-h-0">
+        <ScrollArea className="h-full" ref={scrollAreaRef}>
+          <div className="container mx-auto flex min-h-full max-w-4xl flex-col px-4 py-6">
+            {isLoadingChat ? (
+              <div className="flex flex-1 items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : messages.length === 0 ? (
+              <ChatEmptyState onPick={handleSendMessage}>
+                <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+              </ChatEmptyState>
+            ) : (
+              <>
+                {messages.map((message) => (
+                  <ChatMessage
+                    key={message.id}
+                    message={message.content}
+                    isUser={message.role === "user"}
+                    timestamp={new Date(message.timestamp)}
+                    assistantAvatar={assistantAvatar}
+                  />
+                ))}
+
+                {isSending && <ThinkingIndicator avatarSrc={assistantAvatar} />}
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+
+      {/* Input ancorado embaixo só depois que a conversa já começou — numa
+          conversa nova ele mora dentro do ChatEmptyState, centralizado junto
+          com a saudação (como a landing de novo chat do Claude), em vez de
+          grudado no rodapé desde o início. */}
+      {(isLoadingChat || messages.length > 0) && (
+        <div className="relative z-10 px-4 pb-4 pt-2">
+          <div className="container mx-auto max-w-4xl">
+            <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
