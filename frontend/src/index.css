@@ -49,11 +49,13 @@
 
     --radius: 1rem;
 
-    /* Madeira — extraída de um print real do jogo (inventário/tooltip):
-       preenchimento dourado-alaranjado vivo + contorno marrom bem escuro,
-       texto escuro sobre o dourado. Tom exato, não os sprites do jogo. */
+    /* Madeira — extraída de prints reais do jogo (inventário/tooltip/menu
+       de construção): preenchimento dourado vivo, moldura dupla (contorno
+       marrom-avermelhado escuro + filete laranja vivo por dentro), texto
+       escuro sobre o dourado. Tons exatos, não os sprites do jogo. */
     --wood: 36 90% 70%;
-    --wood-dark: 25 82% 20%;
+    --wood-dark: 6 75% 16%;
+    --wood-ring: 29 85% 40%;
     --wood-light: 36 95% 82%;
     --wood-ink: 22 55% 16%;
 
@@ -122,7 +124,8 @@
     --ring: 100 30% 58%;
 
     --wood: 34 55% 46%;
-    --wood-dark: 24 60% 14%;
+    --wood-dark: 6 55% 12%;
+    --wood-ring: 29 60% 32%;
     --wood-light: 36 60% 58%;
     --wood-ink: 22 45% 90%;
 
@@ -190,10 +193,10 @@
     border-bottom-color: hsl(var(--wood-dark));
   }
 
-  /* Painel de madeira "de verdade": moldura grossa com baixo-relevo
-     (realce em cima, sombra embaixo) + veio real (wood-grain.svg), como as
-     caixas de diálogo do próprio Stardew — tom sampleado de um print do
-     jogo, textura procedural nossa, não os sprites do jogo. */
+  /* Painel de madeira "de verdade": moldura dupla (contorno escuro + filete
+     laranja vivo por dentro) + veio real (wood-grain.svg), como as caixas
+     de diálogo do próprio Stardew — tons sampleados de prints do jogo,
+     textura procedural nossa, não os sprites do jogo. */
   .panel-wood {
     background-color: hsl(var(--wood));
     background-image: url('/wood-grain.svg');
@@ -201,20 +204,45 @@
     background-size: 220px 220px;
     border: 3px solid hsl(var(--wood-dark));
     box-shadow:
-      inset 0 2px 0 hsl(var(--wood-light) / 0.55),
-      inset 0 -3px 0 hsl(var(--wood-dark) / 0.5),
-      inset 2px 0 0 hsl(var(--wood-light) / 0.25),
-      inset -2px 0 0 hsl(var(--wood-dark) / 0.35),
-      0 4px 12px hsl(var(--wood-dark) / 0.35);
+      inset 0 0 0 3px hsl(var(--wood-ring)),
+      0 4px 10px hsl(var(--wood-dark) / 0.35);
   }
 
-  /* Variante clara: borda grossa + baixo-relevo, sem preencher de marrom —
-     pra usar em cima de superfícies claras (cards no conteúdo principal)
-     sem pesar a tela toda. */
+  /* Variante clara: a mesma moldura dupla, sem preencher de dourado — pra
+     usar em cima de superfícies claras (cards no conteúdo principal, bolha
+     do bot) sem pesar a tela toda. */
   .border-wood-bevel {
-    border: 3px solid hsl(var(--wood-dark) / 0.55);
-    box-shadow:
-      inset 0 2px 0 hsl(var(--wood-light) / 0.4),
-      inset 0 -2px 0 hsl(var(--wood-dark) / 0.2);
+    border: 3px solid hsl(var(--wood-dark));
+    box-shadow: inset 0 0 0 3px hsl(var(--wood-ring) / 0.65);
+  }
+
+  /* Título em faixa/pergaminho — como as barras de nome de prédio/loja do
+     Stardew: filete em cima/embaixo + "pontas de rolo" arredondadas. */
+  .scroll-title {
+    position: relative;
+    display: inline-block;
+    background-color: hsl(var(--wood));
+    background-image: url('/wood-grain.svg');
+    background-repeat: repeat;
+    background-size: 220px 220px;
+    border-top: 3px solid hsl(var(--wood-ring));
+    border-bottom: 3px solid hsl(var(--wood-ring));
+    color: hsl(var(--wood-ink));
+  }
+  .scroll-title::before,
+  .scroll-title::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 16px;
+    background-color: hsl(var(--wood-ring));
+    border-radius: 999px;
+  }
+  .scroll-title::before {
+    left: -8px;
+  }
+  .scroll-title::after {
+    right: -8px;
   }
 }

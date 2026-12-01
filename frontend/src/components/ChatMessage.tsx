@@ -57,7 +57,7 @@ export function ChatMessage({
             "rounded-2xl px-4 py-3 shadow-soft transition-smooth",
             isUser
               ? "bg-chat-user text-chat-user-foreground rounded-br-md"
-              : "bg-chat-bot text-chat-bot-foreground rounded-bl-md",
+              : "bg-chat-bot text-chat-bot-foreground rounded-bl-md border-wood-bevel",
           )}
         >
           {isUser ? (

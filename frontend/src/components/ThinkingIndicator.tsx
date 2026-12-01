@@ -53,7 +53,7 @@ export function ThinkingIndicator({ avatarSrc }: ThinkingIndicatorProps) {
           className="h-6 w-6 object-contain animate-bounce-soft"
         />
       </div>
-      <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft">
+      <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft border-wood-bevel">
         <span key={step} className="inline-flex items-center gap-1.5">
           <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground animate-in fade-in zoom-in duration-300" />
           <span className="animate-in fade-in slide-in-from-bottom-1 duration-300 inline-block bg-clip-text text-sm text-transparent [background-size:200%_100%] animate-shimmer bg-gradient-to-r from-muted-foreground via-foreground to-muted-foreground">

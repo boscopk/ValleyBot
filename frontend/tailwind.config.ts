@@ -70,6 +70,7 @@ export default {
 				wood: {
 					DEFAULT: 'hsl(var(--wood))',
 					dark: 'hsl(var(--wood-dark))',
+					ring: 'hsl(var(--wood-ring))',
 					light: 'hsl(var(--wood-light))',
 					ink: 'hsl(var(--wood-ink))'
 				},

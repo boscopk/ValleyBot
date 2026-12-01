@@ -48,8 +48,8 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
         <img src={junimo} alt="" className="h-14 w-14 object-contain animate-bounce-soft" />
       </div>
 
-      <div className="space-y-1.5">
-        <h2 className="font-display text-2xl font-semibold text-foreground">
+      <div className="space-y-2.5">
+        <h2 className="scroll-title mx-3 px-6 py-2 font-display text-xl font-semibold sm:text-2xl">
           Como posso ajudar no vale hoje?
         </h2>
         <p className="text-sm text-muted-foreground">
