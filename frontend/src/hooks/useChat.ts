@@ -32,3 +32,18 @@ export function useDeleteChat() {
     onError: () => toast.error('Erro ao excluir a conversa.'),
   });
 }
+
+/** @see ApiService.renameChat — precisa do PATCH /chat/history/{id} no back. */
+export function useRenameChat() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      apiService.renameChat(id, title),
+    onSuccess: (_data, { id, title }) => {
+      queryClient.setQueryData<ChatHistory[]>(qk.chatHistory, (prev) =>
+        (prev ?? []).map((c) => (c.id === id ? { ...c, title } : c)),
+      );
+    },
+    onError: () => toast.error('Erro ao renomear a conversa.'),
+  });
+}
