@@ -34,6 +34,7 @@ import {
   Trash2,
   LogOut,
   LogIn,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useChatHistory, useDeleteChat, useRenameChat } from "@/hooks/useChat";
@@ -251,6 +252,17 @@ export function AppSidebar() {
                   </div>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {user?.is_admin && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => navigate("/admin/feedback")}
+                    className="w-full justify-start p-3 gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Feedbacks (admin)</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={handleLogout}

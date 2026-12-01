@@ -70,6 +70,18 @@ export interface DonationPayload {
   payment_method: string;
 }
 
+/** Retorno de GET /api/v1/admin/feedback. */
+export interface Feedback {
+  id: string;
+  user_id: string;
+  content: string;
+  type: 'bug' | 'feature' | 'general' | string;
+  title: string | null;
+  status: string;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // Erro tipado
 // ---------------------------------------------------------------------------
@@ -251,6 +263,23 @@ class ApiService {
     return this.request<ChatHistory>(`/chat/history/${chatId}`, {
       method: 'PATCH',
       body: JSON.stringify({ title }),
+    });
+  }
+
+  // ---- Admin (exige sessão + is_admin) --------------------------------------
+
+  getAdminFeedback(status?: string): Promise<Feedback[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<Feedback[]>(`/admin/feedback${query}`);
+  }
+
+  /** `status` vai na query string (não no corpo) — contrato do back. */
+  updateFeedbackStatus(
+    feedbackId: string,
+    status: string,
+  ): Promise<{ status: string; feedback_id: string }> {
+    return this.request(`/admin/feedback/${feedbackId}?status=${encodeURIComponent(status)}`, {
+      method: 'PUT',
     });
   }
 }

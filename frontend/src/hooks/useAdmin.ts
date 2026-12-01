@@ -1,0 +1,33 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+
+import { apiService, Feedback } from '@/services/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { qk } from '@/lib/queryKeys';
+
+/** Lista de feedbacks do painel admin. Só busca se a sessão for de admin. */
+export function useAdminFeedback(status?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminFeedback(status),
+    queryFn: () => apiService.getAdminFeedback(status),
+    enabled: !!user?.is_admin,
+  });
+}
+
+export function useUpdateFeedbackStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      apiService.updateFeedbackStatus(id, status),
+    onSuccess: (_data, { id, status }) => {
+      // Atualiza qualquer lista de feedback já em cache (todas as variações
+      // de filtro por status), sem esperar um novo fetch.
+      queryClient.setQueriesData<Feedback[]>({ queryKey: ['admin', 'feedback'] }, (prev) =>
+        prev?.map((f) => (f.id === id ? { ...f, status } : f)),
+      );
+      toast.success('Status atualizado.');
+    },
+    onError: () => toast.error('Erro ao atualizar o status.'),
+  });
+}
