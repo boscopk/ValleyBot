@@ -107,35 +107,35 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
   }, [data, fallback]);
 
   return (
-    <div className="flex flex-1 -translate-y-12 flex-col items-center justify-center gap-6 px-4 py-12 text-center">
-      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-card shadow-glow">
-        <img src={junimo} alt="" className="h-14 w-14 object-contain animate-bounce-soft" />
+    <div className="flex flex-1 -translate-y-12 flex-col items-center justify-center gap-7 px-4 py-12 text-center">
+      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-card shadow-glow">
+        <img src={junimo} alt="" className="h-16 w-16 object-contain animate-bounce-soft" />
       </div>
 
-      <div className="space-y-2.5">
-        <h2 className="scroll-title mx-3 px-6 py-2 font-display text-xl font-semibold sm:text-2xl">
+      <div className="space-y-3">
+        <h2 className="scroll-title mx-3 px-8 py-3 font-display text-2xl font-semibold sm:text-3xl">
           {heading.title}
         </h2>
-        <p className="text-sm text-muted-foreground">{heading.subtitle}</p>
+        <p className="text-base text-muted-foreground">{heading.subtitle}</p>
       </div>
 
-      <div className="w-full max-w-lg">{children}</div>
+      <div className="w-full max-w-2xl">{children}</div>
 
-      <div className="grid w-full max-w-lg grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
         {suggestions.map(({ icon: Icon, label, accent }) => (
           <button
             key={label}
             type="button"
             onClick={() => onPick(label)}
-            className="flex items-center gap-3 rounded-2xl border-wood-bevel bg-card px-4 py-3 text-left text-sm text-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow"
+            className="flex items-center gap-4 rounded-2xl border-wood-bevel bg-card px-5 py-4 text-left text-base text-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow"
           >
             <span
               className={cn(
-                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
                 accentClasses[accent],
               )}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-5 w-5" />
             </span>
             <span className="leading-snug">{label}</span>
           </button>
