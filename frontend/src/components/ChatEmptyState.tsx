@@ -1,4 +1,17 @@
-import { Sprout, Heart, Pickaxe, Coins, type LucideIcon } from "lucide-react";
+import { useMemo } from "react";
+import {
+  Sprout,
+  Heart,
+  Pickaxe,
+  Coins,
+  Fish,
+  PartyPopper,
+  Wheat,
+  Gift,
+  Gem,
+  Home,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import junimo from "@/assets/junimo.png";
 
@@ -8,26 +21,37 @@ interface Suggestion {
   accent: "primary" | "accent" | "berry";
 }
 
-const SUGGESTIONS: Suggestion[] = [
+// Pool maior do que o exibido de uma vez — a cada conversa nova sorteamos 4,
+// pra não ficar sempre a mesma telinha estática.
+const SUGGESTION_POOL: Suggestion[] = [
+  { icon: Sprout, label: "Quais os melhores cultivos para o verão?", accent: "primary" },
+  { icon: Heart, label: "Quais presentes a Abigail mais gosta?", accent: "berry" },
+  { icon: Pickaxe, label: "Como descer mais rápido na mina?", accent: "accent" },
+  { icon: Coins, label: "Como maximizar o lucro no primeiro ano?", accent: "primary" },
+  { icon: Fish, label: "Qual a melhor isca pra pescar no inverno?", accent: "accent" },
+  { icon: PartyPopper, label: "Quando é o Festival da Lua do Verão?", accent: "berry" },
+  { icon: Wheat, label: "Como recuperar energia mais rápido?", accent: "primary" },
+  { icon: Gift, label: "Qual o presente favorito do Sebastian?", accent: "berry" },
+  { icon: Gem, label: "Onde encontro rubis na mina?", accent: "accent" },
+  { icon: Home, label: "Vale a pena melhorar a casa logo no início?", accent: "primary" },
+];
+
+const HEADINGS: Array<{ title: string; subtitle: string }> = [
   {
-    icon: Sprout,
-    label: "Quais os melhores cultivos para o verão?",
-    accent: "primary",
+    title: "Como posso ajudar no vale hoje?",
+    subtitle: "Pergunte sobre cultivo, pesca, relacionamentos, mineração e mais.",
   },
   {
-    icon: Heart,
-    label: "Quais presentes a Abigail mais gosta?",
-    accent: "berry",
+    title: "Pronto pra cuidar da fazenda?",
+    subtitle: "Posso ajudar com plantio, criação de animais, dinheiro e muito mais.",
   },
   {
-    icon: Pickaxe,
-    label: "Como descer mais rápido na mina?",
-    accent: "accent",
+    title: "O que você quer saber sobre o vale?",
+    subtitle: "Festivais, personagens, mineração, pesca — é só perguntar.",
   },
   {
-    icon: Coins,
-    label: "Como maximizar o lucro no primeiro ano?",
-    accent: "primary",
+    title: "Em que posso ajudar hoje?",
+    subtitle: "Dicas de cultivo, presentes, mineração, pesca e mais.",
   },
 ];
 
@@ -37,11 +61,28 @@ const accentClasses: Record<Suggestion["accent"], string> = {
   berry: "bg-berry/10 text-berry",
 };
 
+function shuffle<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 interface ChatEmptyStateProps {
   onPick: (message: string) => void;
 }
 
 export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
+  // Sorteado uma vez por montagem (ou seja, a cada conversa nova que volta
+  // pro estado vazio) — não re-sorteia a cada re-render da mesma tela.
+  const heading = useMemo(
+    () => HEADINGS[Math.floor(Math.random() * HEADINGS.length)],
+    [],
+  );
+  const suggestions = useMemo(() => shuffle(SUGGESTION_POOL).slice(0, 4), []);
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12 text-center">
       <div className="flex h-20 w-20 items-center justify-center rounded-full bg-card shadow-glow">
@@ -50,15 +91,13 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
 
       <div className="space-y-2.5">
         <h2 className="scroll-title mx-3 px-6 py-2 font-display text-xl font-semibold sm:text-2xl">
-          Como posso ajudar no vale hoje?
+          {heading.title}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Pergunte sobre cultivo, pesca, relacionamentos, mineração e mais.
-        </p>
+        <p className="text-sm text-muted-foreground">{heading.subtitle}</p>
       </div>
 
       <div className="grid w-full max-w-lg grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {SUGGESTIONS.map(({ icon: Icon, label, accent }) => (
+        {suggestions.map(({ icon: Icon, label, accent }) => (
           <button
             key={label}
             type="button"
