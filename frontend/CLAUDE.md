@@ -94,6 +94,19 @@ Duas pendências em `/api/v1/chat/history`, front já pronto pros dois:
    copiar a mensagem. Front só exibe `chat.title` e já trunca/tooltip
    corretamente — nada a fazer daqui.
 
+### Coordenação com o back-end (dashboard admin — 2026-12-01)
+`/admin` (visão geral) hoje só agrega o que já existe: `GET /admin/stats`
+(totais momentâneos), `GET /admin/donations`, `GET /admin/users` (já traz
+`total_messages`/`total_sessions` por usuário) e `GET /admin/feedback` — tudo
+somado/agrupado no front, sem nada novo no back.
+
+**Falta série temporal.** Não dá pra mostrar "novos usuários por dia",
+"mensagens por dia" ou "receita por dia" porque o back só expõe contadores
+atuais, não histórico por data. Se quiser esse tipo de gráfico de
+crescimento depois, precisa de um endpoint novo de agregação por período
+(ex: `GET /admin/stats/daily?from=&to=` devolvendo uma série de pontos por
+dia) — até lá, o dashboard fica só com os totais de agora.
+
 ## Rodando o back-end localmente (para testar o front)
 
 ```
