@@ -44,7 +44,7 @@ export function ThinkingIndicator() {
       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-farm text-white flex items-center justify-center shadow-soft">
         <Icon key={step} className="h-4 w-4 animate-in fade-in zoom-in duration-300" />
       </div>
-      <div className="bg-chat-bot text-chat-bot-foreground rounded-lg rounded-bl-sm px-4 py-3 shadow-soft">
+      <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft">
         <span
           key={step}
           className="animate-in fade-in slide-in-from-bottom-1 duration-300 inline-block bg-clip-text text-sm text-transparent [background-size:200%_100%] animate-shimmer bg-gradient-to-r from-muted-foreground via-foreground to-muted-foreground"

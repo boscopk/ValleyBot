@@ -45,10 +45,10 @@ export function ChatMessage({ message, isUser, timestamp }: ChatMessageProps) {
       <div className={cn("flex flex-col max-w-[80%]", isUser ? "items-end" : "items-start")}>
         <div
           className={cn(
-            "rounded-lg px-4 py-3 shadow-soft transition-smooth",
+            "rounded-2xl px-4 py-3 shadow-soft transition-smooth",
             isUser
-              ? "bg-chat-user text-chat-user-foreground rounded-br-sm"
-              : "bg-chat-bot text-chat-bot-foreground rounded-bl-sm",
+              ? "bg-chat-user text-chat-user-foreground rounded-br-md"
+              : "bg-chat-bot text-chat-bot-foreground rounded-bl-md",
           )}
         >
           {isUser ? (

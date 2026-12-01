@@ -31,9 +31,9 @@ const SUGGESTIONS: Suggestion[] = [
 ];
 
 const accentClasses: Record<Suggestion["accent"], string> = {
-  primary: "text-primary",
-  accent: "text-harvest",
-  berry: "text-berry",
+  primary: "bg-primary/10 text-primary",
+  accent: "bg-harvest/10 text-harvest",
+  berry: "bg-berry/10 text-berry",
 };
 
 interface ChatEmptyStateProps {
@@ -56,15 +56,22 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
         </p>
       </div>
 
-      <div className="grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid w-full max-w-lg grid-cols-1 gap-2.5 sm:grid-cols-2">
         {SUGGESTIONS.map(({ icon: Icon, label, accent }) => (
           <button
             key={label}
             type="button"
             onClick={() => onPick(label)}
-            className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/80 px-4 py-3 text-left text-sm text-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-glow"
+            className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/80 px-4 py-3 text-left text-sm text-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-glow"
           >
-            <Icon className={cn("h-4 w-4 shrink-0", accentClasses[accent])} />
+            <span
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                accentClasses[accent],
+              )}
+            >
+              <Icon className="h-4 w-4" />
+            </span>
             <span className="leading-snug">{label}</span>
           </button>
         ))}

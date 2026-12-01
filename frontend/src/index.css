@@ -47,7 +47,17 @@
     --input: 45 15% 90%;
     --ring: 100 40% 32%;
 
-    --radius: 0.75rem;
+    --radius: 1rem;
+
+    /* Sidebar — trilha verde-escura "cozy", separada do conteúdo claro */
+    --sidebar-background: 100 30% 16%;
+    --sidebar-foreground: 45 30% 95%;
+    --sidebar-primary: 40 70% 68%;
+    --sidebar-primary-foreground: 25 25% 20%;
+    --sidebar-accent: 100 25% 24%;
+    --sidebar-accent-foreground: 45 30% 97%;
+    --sidebar-border: 100 22% 22%;
+    --sidebar-ring: 40 70% 68%;
 
     /* Chat specific colors */
     --chat-bubble-user: 95 35% 35%;
@@ -58,7 +68,7 @@
     /* Gradients */
     --gradient-farm: linear-gradient(135deg, hsl(100 40% 32%), hsl(125 35% 42%));
     --gradient-harvest: linear-gradient(135deg, hsl(40 70% 68%), hsl(28 65% 60%));
-    --gradient-sky: linear-gradient(180deg, hsl(45 25% 97%), hsl(200 15% 90%));
+    --gradient-sky: linear-gradient(180deg, hsl(45 35% 98%), hsl(40 28% 94%));
 
     /* Shadows */
     --shadow-soft: 0 4px 20px -2px hsl(25 15% 15% / 0.1);
@@ -103,6 +113,16 @@
     --input: 25 10% 18%;
     --ring: 100 30% 58%;
 
+    /* Sidebar — ainda mais fechada que o fundo escuro, pra se destacar */
+    --sidebar-background: 100 18% 9%;
+    --sidebar-foreground: 45 20% 90%;
+    --sidebar-primary: 40 50% 58%;
+    --sidebar-primary-foreground: 25 25% 10%;
+    --sidebar-accent: 100 16% 16%;
+    --sidebar-accent-foreground: 45 20% 92%;
+    --sidebar-border: 100 14% 16%;
+    --sidebar-ring: 40 50% 58%;
+
     --chat-bubble-user: 100 30% 58%;
     --chat-bubble-user-foreground: 25 25% 8%;
     --chat-bubble-bot: 25 15% 20%;
@@ -110,7 +130,7 @@
 
     --gradient-farm: linear-gradient(135deg, hsl(100 30% 58%), hsl(125 25% 48%));
     --gradient-harvest: linear-gradient(135deg, hsl(40 50% 58%), hsl(28 45% 48%));
-    --gradient-sky: linear-gradient(180deg, hsl(25 25% 8%), hsl(200 10% 15%));
+    --gradient-sky: linear-gradient(180deg, hsl(25 25% 8%), hsl(28 18% 13%));
 
     --shadow-soft: 0 4px 20px -2px hsl(0 0% 0% / 0.3);
     --shadow-glow: 0 0 30px hsl(100 30% 58% / 0.3);
