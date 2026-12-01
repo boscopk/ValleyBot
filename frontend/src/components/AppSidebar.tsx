@@ -23,6 +23,7 @@ import { useChatHistory, useDeleteChat } from "@/hooks/useChat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import junimo from "@/assets/junimo.png";
+import { junimoForChat } from "@/lib/junimoVariants";
 
 export function AppSidebar() {
   const navigate = useNavigate();
@@ -91,7 +92,11 @@ export function AppSidebar() {
                       title={chat.title}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <MessageSquare className="h-4 w-4 text-sidebar-foreground/60 flex-shrink-0" />
+                        <img
+                          src={junimoForChat(chat.id)}
+                          alt=""
+                          className="h-5 w-5 object-contain flex-shrink-0"
+                        />
                         <p className="flex-1 min-w-0 truncate text-sm">
                           {chat.title}
                         </p>

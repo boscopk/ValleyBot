@@ -8,7 +8,7 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
-import junimo from "@/assets/junimo.png";
+import junimoWorking from "@/assets/junimo-working.png";
 
 interface Step {
   icon: LucideIcon;
@@ -43,7 +43,7 @@ export function ThinkingIndicator() {
   return (
     <div className="flex gap-3 mb-6" aria-live="polite">
       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-card flex items-center justify-center shadow-soft">
-        <img src={junimo} alt="" className="h-6 w-6 object-contain animate-bounce-soft" />
+        <img src={junimoWorking} alt="" className="h-6 w-6 object-contain animate-bounce-soft" />
       </div>
       <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft">
         <span key={step} className="inline-flex items-center gap-1.5">
