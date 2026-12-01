@@ -1,4 +1,10 @@
-"""Fábrica de provedor de LLM. Trocar de modelo = mudar `LLM_PROVIDER` no .env."""
+"""Fábrica de provedor de LLM. Trocar de modelo = mudar `LLM_PROVIDER` no .env.
+
+Se `LLM_FALLBACK_PROVIDER` estiver configurado (default: "groq"), o provider
+principal é envolvido num fallback automático: se `complete()` falhar (ex.: o
+free tier do Gemini devolvendo 503 em alta demanda), tenta de novo no provider
+de fallback antes de desistir.
+"""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -6,17 +12,14 @@ from functools import lru_cache
 from backend.config import settings
 from backend.llm.base import LLMError, LLMProvider
 
-_PROVIDERS = {"gemini", "openai", "anthropic"}
+_PROVIDERS = {"gemini", "openai", "anthropic", "groq"}
 
 
-@lru_cache
-def get_llm() -> LLMProvider:
-    provider = settings.LLM_PROVIDER
+def _build(provider: str) -> LLMProvider:
     if provider not in _PROVIDERS:
         raise LLMError(
-            f"LLM_PROVIDER inválido: {provider!r}. Use um de: {', '.join(sorted(_PROVIDERS))}."
+            f"Provider de LLM inválido: {provider!r}. Use um de: {', '.join(sorted(_PROVIDERS))}."
         )
-
     if provider == "gemini":
         from backend.llm.gemini import GeminiProvider
 
@@ -25,9 +28,49 @@ def get_llm() -> LLMProvider:
         from backend.llm.openai_provider import OpenAIProvider
 
         return OpenAIProvider()
+    if provider == "groq":
+        from backend.llm.groq_provider import GroqProvider
+
+        return GroqProvider()
     from backend.llm.anthropic_provider import AnthropicProvider
 
     return AnthropicProvider()
+
+
+class _FallbackLLM(LLMProvider):
+    """Tenta `primary`; se falhar, tenta `fallback` antes de propagar o erro."""
+
+    name = "fallback"
+
+    def __init__(self, primary: LLMProvider, fallback: LLMProvider) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self.name = f"{primary.name}+{fallback.name}"
+        self.model = primary.model
+
+    async def complete(self, **kwargs) -> str:
+        try:
+            return await self._primary.complete(**kwargs)
+        except Exception as e:  # noqa: BLE001 — qualquer falha do primário tenta o fallback
+            print(f"[llm] {self._primary.name} falhou ({e}); tentando fallback {self._fallback.name}.")
+            return await self._fallback.complete(**kwargs)
+
+
+@lru_cache
+def get_llm() -> LLMProvider:
+    primary = _build(settings.LLM_PROVIDER)
+
+    fallback_name = settings.LLM_FALLBACK_PROVIDER
+    if not fallback_name or fallback_name == settings.LLM_PROVIDER:
+        return primary
+
+    try:
+        fallback = _build(fallback_name)
+    except LLMError as e:
+        print(f"[llm] fallback {fallback_name!r} indisponível ({e}); seguindo só com {primary.name}.")
+        return primary
+
+    return _FallbackLLM(primary, fallback)
 
 
 __all__ = ["get_llm", "LLMProvider", "LLMError"]
