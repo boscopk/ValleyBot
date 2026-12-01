@@ -1,147 +1,234 @@
-const API_BASE_URL = 'http://127.0.0.1:5000';
+import { supabase } from '@/integrations/supabase/client';
 
-// Types
+// Base URL do back-end (FastAPI). Todos os endpoints de negócio ficam sob /api/v1.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
+const API_PREFIX = '/api/v1';
+
+// ---------------------------------------------------------------------------
+// Tipos — espelham components.schemas de ../ValleyBot/docs/openapi.json
+// ---------------------------------------------------------------------------
+
+/** Retorno de GET /api/v1/auth/me (claims do Supabase + perfil da app). */
 export interface User {
   id: string;
-  email: string;
-  username: string;
-  created_at: string;
+  email: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
   is_admin: boolean;
-  avatar_url?: string;
+  is_active: boolean;
+  created_at: string | null;
 }
 
 export interface ChatHistory {
   id: string;
+  user_id: string;
   title: string;
+  season: string;
+  day: number;
+  last_message: string;
   created_at: string;
   updated_at: string;
-  last_message?: string;
 }
 
 export interface Message {
   id: string;
-  role: 'user' | 'assistant';
+  chat_id: string;
+  user_id: string;
+  role: 'user' | 'assistant' | string;
   content: string;
-  created_at: string;
+  /** ISO date-time. Campo de data das mensagens é `timestamp` (não `created_at`). */
+  timestamp: string;
 }
 
-export interface LoginResponse {
-  access_token: string;
-  token_type: string;
+/** Item de contexto enviado por visitante em POST /chat/send. */
+export interface ChatHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 export interface SendMessageResponse {
   response: string;
-  chat_id?: string;
+  chat_id?: string | null;
   guest: boolean;
 }
 
+export interface UpdateProfilePayload {
+  username?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
+}
+
+export interface FeedbackPayload {
+  type: 'bug' | 'feature' | 'general';
+  content: string;
+  title?: string | null;
+}
+
+export interface DonationPayload {
+  amount: number;
+  payment_method: string;
+}
+
+// ---------------------------------------------------------------------------
+// Erro tipado
+// ---------------------------------------------------------------------------
+
+/**
+ * Erro de uma chamada à API. `detail` segue o padrão FastAPI ({ detail: string }
+ * ou, em 422, uma lista de erros de validação). Em 429 de visitante, `retryAfter`
+ * traz os segundos do header `Retry-After`.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: unknown;
+  readonly retryAfter?: number;
+
+  constructor(status: number, detail: unknown, retryAfter?: number) {
+    super(ApiError.toMessage(status, detail));
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+    this.retryAfter = retryAfter;
+  }
+
+  private static toMessage(status: number, detail: unknown): string {
+    if (typeof detail === 'string' && detail.trim()) return detail;
+    if (Array.isArray(detail) && detail.length > 0) {
+      const first = detail[0] as { msg?: string };
+      if (first?.msg) return first.msg;
+    }
+    if (status === 429) return 'Muitas requisições. Tente novamente em instantes.';
+    return `Erro ${status} na requisição`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cliente
+// ---------------------------------------------------------------------------
+
 class ApiService {
-  private baseUrl = API_BASE_URL;
-  
-  private getHeaders(): HeadersInit {
-    const token = localStorage.getItem('access_token');
-    return {
-      'Content-Type': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` })
-    };
+  private readonly baseUrl = `${API_BASE_URL}${API_PREFIX}`;
+
+  /** Header Authorization a partir da sessão do Supabase (ou vazio p/ visitante). */
+  private async authHeader(): Promise<Record<string, string>> {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  // Auth
-  async register(email: string, username: string, password: string): Promise<User> {
-    const response = await fetch(`${this.baseUrl}/auth/register`, {
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(await this.authHeader()),
+        ...init.headers,
+      },
+    });
+
+    if (!response.ok) {
+      let detail: unknown = null;
+      try {
+        detail = (await response.json())?.detail ?? null;
+      } catch {
+        // corpo vazio ou não-JSON
+      }
+      const retryAfter = response.headers.get('Retry-After');
+      throw new ApiError(
+        response.status,
+        detail,
+        retryAfter ? Number(retryAfter) : undefined,
+      );
+    }
+
+    if (response.status === 204) return undefined as T;
+    return response.json() as Promise<T>;
+  }
+
+  // ---- Conta do usuário (todas exigem sessão) --------------------------------
+
+  getCurrentUser(): Promise<User> {
+    return this.request<User>('/auth/me');
+  }
+
+  updateProfile(payload: UpdateProfilePayload): Promise<User> {
+    return this.request<User>('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async uploadAvatar(file: File): Promise<{ avatar_url: string }> {
+    const form = new FormData();
+    form.append('file', file);
+
+    // multipart: deixa o browser definir o Content-Type (com boundary).
+    const response = await fetch(`${this.baseUrl}/auth/avatar`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, username, password })
+      headers: await this.authHeader(),
+      body: form,
     });
-    
+
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Erro ao registrar');
+      let detail: unknown = null;
+      try {
+        detail = (await response.json())?.detail ?? null;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(response.status, detail);
     }
-    
     return response.json();
   }
 
-  async login(email: string, password: string): Promise<LoginResponse> {
-    const formData = new FormData();
-    formData.append('username', email);
-    formData.append('password', password);
-
-    const response = await fetch(`${this.baseUrl}/auth/login`, {
+  sendFeedback(payload: FeedbackPayload): Promise<unknown> {
+    return this.request('/auth/feedback', {
       method: 'POST',
-      body: formData
+      body: JSON.stringify(payload),
     });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Erro ao fazer login');
-    }
-    
-    return response.json();
   }
 
-  async getCurrentUser(): Promise<User> {
-    const response = await fetch(`${this.baseUrl}/auth/me`, {
-      headers: this.getHeaders()
-    });
-    
-    if (!response.ok) {
-      throw new Error('Erro ao obter usuário');
-    }
-    
-    return response.json();
-  }
-
-  // Chat
-  async sendMessage(message: string, chatId?: string): Promise<SendMessageResponse> {
-    const response = await fetch(`${this.baseUrl}/chat/send`, {
+  sendDonation(payload: DonationPayload): Promise<unknown> {
+    return this.request('/auth/donation', {
       method: 'POST',
-      headers: this.getHeaders(),
-      body: JSON.stringify({ message, chat_id: chatId })
+      body: JSON.stringify(payload),
     });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Erro ao enviar mensagem');
-    }
-    
-    return response.json();
   }
 
-  async getChatHistory(): Promise<ChatHistory[]> {
-    const response = await fetch(`${this.baseUrl}/chat/history`, {
-      headers: this.getHeaders()
+  // ---- Chat ----------------------------------------------------------------
+
+  /**
+   * POST /api/v1/chat/send.
+   * - Sem sessão (visitante): resposta efêmera, sujeita a rate limit (429 +
+   *   Retry-After). Passe `history` para dar contexto da conversa.
+   * - Com sessão: cria um chat novo ou continua `chatId`; o back persiste.
+   */
+  sendMessage(
+    message: string,
+    chatId?: string | null,
+    history?: ChatHistoryTurn[] | null,
+  ): Promise<SendMessageResponse> {
+    return this.request<SendMessageResponse>('/chat/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        message,
+        chat_id: chatId ?? null,
+        history: history ?? null,
+      }),
     });
-    
-    if (!response.ok) {
-      throw new Error('Erro ao obter histórico');
-    }
-    
-    return response.json();
   }
 
-  async getChatMessages(chatId: string): Promise<Message[]> {
-    const response = await fetch(`${this.baseUrl}/chat/messages/${chatId}`, {
-      headers: this.getHeaders()
-    });
-    
-    if (!response.ok) {
-      throw new Error('Erro ao obter mensagens');
-    }
-    
-    return response.json();
+  getChatHistory(): Promise<ChatHistory[]> {
+    return this.request<ChatHistory[]>('/chat/history');
   }
 
-  async deleteChat(chatId: string): Promise<void> {
-    const response = await fetch(`${this.baseUrl}/chat/history/${chatId}`, {
-      method: 'DELETE',
-      headers: this.getHeaders()
-    });
-    
-    if (!response.ok) {
-      throw new Error('Erro ao deletar chat');
-    }
+  getChatMessages(chatId: string): Promise<Message[]> {
+    return this.request<Message[]>(`/chat/messages/${chatId}`);
+  }
+
+  deleteChat(chatId: string): Promise<void> {
+    return this.request<void>(`/chat/history/${chatId}`, { method: 'DELETE' });
   }
 }
 

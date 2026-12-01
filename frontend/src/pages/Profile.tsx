@@ -1,156 +1,174 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useRef } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
+import { Mail, Calendar, Star, Camera, Loader2 } from "lucide-react";
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { 
-  User, 
-  Calendar, 
-  MessageSquare, 
-  Trophy, 
-  Star,
-  Clock,
-  Zap,
-  Target,
-  Mail,
-  Heart
-} from "lucide-react";
+import { useUpdateProfile, useUploadAvatar } from "@/hooks/useProfile";
 import farmBackground from "@/assets/farm-background.jpg";
+
+const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
+
+const schema = z.object({
+  username: z
+    .string()
+    .min(3, "Mínimo de 3 caracteres")
+    .max(20, "Máximo de 20 caracteres"),
+  bio: z.string().max(280, "Máximo de 280 caracteres"),
+});
+
+type Values = z.infer<typeof schema>;
 
 const Profile = () => {
   const { user } = useAuth();
+  const updateProfile = useUpdateProfile();
+  const uploadAvatar = useUploadAvatar();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const mockStats = {
-    conversas: 127,
-    tempoTotal: "24h 35m",
-    topicosDiscutidos: ["Cultivo", "Pesca", "Relacionamentos", "Mineração"],
-    nivel: "Fazendeiro Experiente",
-    conquistas: [
-      { name: "Primeiro Chat", description: "Iniciou sua primeira conversa", unlocked: true },
-      { name: "Perguntador", description: "Fez 50 perguntas", unlocked: true },
-      { name: "Especialista em Cultivo", description: "Dominou dicas de agricultura", unlocked: true },
-      { name: "Mestre da Pesca", description: "Aprendeu todos os segredos da pesca", unlocked: false },
-    ]
+  const { register, handleSubmit, formState } = useForm<Values>({
+    resolver: zodResolver(schema),
+    // `values` (em vez de `defaultValues`) resincroniza o form sempre que o
+    // perfil do contexto muda — inclusive depois de salvar.
+    values: {
+      username: user?.username ?? "",
+      bio: user?.bio ?? "",
+    },
+  });
+
+  const onSubmit = handleSubmit((data) => {
+    updateProfile.mutate({ username: data.username, bio: data.bio || null });
+  });
+
+  const handleAvatarClick = () => fileInputRef.current?.click();
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Selecione um arquivo de imagem.");
+      return;
+    }
+    if (file.size > MAX_AVATAR_SIZE) {
+      toast.error("Imagem muito grande (máximo de 5MB).");
+      return;
+    }
+    uploadAvatar.mutate(file);
   };
 
   return (
     <div className="min-h-screen bg-gradient-sky relative overflow-hidden">
       {/* Background Image */}
-      <div 
+      <div
         className="absolute inset-0 opacity-5 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${farmBackground})` }}
       />
-      
-      <div className="max-w-4xl mx-auto p-6 space-y-6 relative z-10">
+
+      <div className="max-w-2xl mx-auto p-6 space-y-6 relative z-10">
         {/* Header do Perfil */}
         <Card className="bg-gradient-harvest border-accent/20">
           <CardHeader className="text-center">
             <div className="flex flex-col items-center space-y-4">
-              <Avatar className="w-24 h-24 border-4 border-accent">
-                <AvatarImage src={user?.avatar_url} alt="Avatar do usuário" />
-                <AvatarFallback className="text-lg font-bold bg-primary text-primary-foreground">
-                  {user?.username?.charAt(0).toUpperCase() || 'U'}
-                </AvatarFallback>
-              </Avatar>
-              
+              <div className="relative">
+                <Avatar className="w-24 h-24 border-4 border-accent">
+                  <AvatarImage src={user?.avatar_url ?? undefined} alt="Avatar do usuário" />
+                  <AvatarFallback className="text-lg font-bold bg-primary text-primary-foreground">
+                    {user?.username?.charAt(0).toUpperCase() ?? "U"}
+                  </AvatarFallback>
+                </Avatar>
+                <button
+                  type="button"
+                  onClick={handleAvatarClick}
+                  disabled={uploadAvatar.isPending}
+                  className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-soft hover:opacity-90 disabled:opacity-50 transition-smooth"
+                  aria-label="Trocar foto de perfil"
+                >
+                  {uploadAvatar.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                />
+              </div>
+
               <div className="space-y-2">
-                <CardTitle className="text-2xl text-foreground">{user?.username}</CardTitle>
+                <CardTitle className="text-2xl text-foreground">
+                  {user?.username || "Fazendeiro"}
+                </CardTitle>
                 <div className="flex items-center justify-center gap-2 text-muted-foreground">
                   <Mail className="w-4 h-4" />
                   <span>{user?.email}</span>
                 </div>
-                <p className="text-muted-foreground">
-                  Membro desde {user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
+                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="w-4 h-4" />
+                  Membro desde{" "}
+                  {user?.created_at
+                    ? new Date(user.created_at).toLocaleDateString("pt-BR")
+                    : "—"}
                 </p>
                 <Badge variant="secondary" className="bg-accent text-accent-foreground">
                   <Star className="w-3 h-3 mr-1" />
-                  {user?.is_admin ? 'Administrador' : 'Fazendeiro'}
+                  {user?.is_admin ? "Administrador" : "Fazendeiro"}
                 </Badge>
               </div>
             </div>
           </CardHeader>
         </Card>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="bg-card/90 backdrop-blur-sm border-border/50">
-            <CardContent className="p-6 text-center">
-              <MessageSquare className="h-8 w-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground">{mockStats.conversas}</div>
-              <div className="text-sm text-muted-foreground">Conversas</div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card/90 backdrop-blur-sm border-border/50">
-            <CardContent className="p-6 text-center">
-              <Clock className="h-8 w-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground">{mockStats.tempoTotal}</div>
-              <div className="text-sm text-muted-foreground">Tempo Total</div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card/90 backdrop-blur-sm border-border/50">
-            <CardContent className="p-6 text-center">
-              <Star className="h-8 w-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground">{mockStats.topicosDiscutidos.length}</div>
-              <div className="text-sm text-muted-foreground">Tópicos Dominados</div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Topics */}
+        {/* Editar perfil */}
         <Card className="bg-card/90 backdrop-blur-sm border-border/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Heart className="h-5 w-5 text-primary" />
-              Tópicos Favoritos
-            </CardTitle>
+            <CardTitle>Editar perfil</CardTitle>
+            <CardDescription>Atualize seu nome de usuário e uma breve bio.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {mockStats.topicosDiscutidos.map((topico) => (
-                <Badge 
-                  key={topico} 
-                  variant="outline" 
-                  className="bg-gradient-harvest/10 border-primary/20"
-                >
-                  {topico}
-                </Badge>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Achievements */}
-        <Card className="bg-card/90 backdrop-blur-sm border-border/50">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-primary" />
-              Conquistas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4">
-              {mockStats.conquistas.map((conquista, index) => (
-                <div key={index} className="flex items-center gap-4 p-3 rounded-lg bg-muted/20">
-                  <div className={`p-2 rounded-full ${conquista.unlocked ? 'bg-gradient-farm' : 'bg-muted'}`}>
-                    <Trophy className={`h-4 w-4 ${conquista.unlocked ? 'text-white' : 'text-muted-foreground'}`} />
-                  </div>
-                  <div className="flex-1">
-                    <div className={`font-medium ${conquista.unlocked ? 'text-foreground' : 'text-muted-foreground'}`}>
-                      {conquista.name}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {conquista.description}
-                    </div>
-                  </div>
-                  {conquista.unlocked && (
-                    <Badge className="bg-gradient-farm text-white">
-                      Desbloqueada
-                    </Badge>
-                  )}
-                </div>
-              ))}
-            </div>
+            <form onSubmit={onSubmit} className="space-y-4" noValidate>
+              <div className="space-y-2">
+                <Label htmlFor="username">Nome de usuário</Label>
+                <Input id="username" autoComplete="username" {...register("username")} />
+                {formState.errors.username && (
+                  <p className="text-sm text-destructive">
+                    {formState.errors.username.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bio">Bio</Label>
+                <Textarea
+                  id="bio"
+                  rows={3}
+                  placeholder="Conte um pouco sobre sua fazenda..."
+                  {...register("bio")}
+                />
+                {formState.errors.bio && (
+                  <p className="text-sm text-destructive">{formState.errors.bio.message}</p>
+                )}
+              </div>
+              <Button
+                type="submit"
+                className="bg-gradient-farm"
+                disabled={updateProfile.isPending || !formState.isDirty}
+              >
+                {updateProfile.isPending ? "Salvando..." : "Salvar alterações"}
+              </Button>
+            </form>
           </CardContent>
         </Card>
       </div>
