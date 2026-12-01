@@ -76,7 +76,11 @@ def mock_supabase(monkeypatch):
         "backend.chat.routes.create_message": {"id": "msg-1"},
         "backend.chat.routes.get_chat_messages": [],
         "backend.chat.routes.get_user_chats": [],
-        "backend.chat.routes.update_chat": {"id": "chat-1"},
+        "backend.chat.routes.update_chat": {
+            "id": "chat-1", "user_id": "user-123", "title": "Dicas de pesca",
+            "season": "spring", "day": 1, "last_message": "oi",
+            "created_at": "2026-01-01T00:00:00+00:00", "updated_at": "2026-01-01T00:00:00+00:00",
+        },
         "backend.chat.routes.update_user_stats": {},
         "backend.chat.routes.create_user_log": {},
         "backend.chat.routes.delete_chat": True,

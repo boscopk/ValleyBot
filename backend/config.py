@@ -67,8 +67,12 @@ class Settings:
     # Segredo JWT do projeto Supabase (Dashboard → Settings → API → JWT Settings).
     SUPABASE_JWT_SECRET: str | None = os.getenv("SUPABASE_JWT_SECRET")
 
-    # --- Rate limit (visitante) ---
+    # --- Rate limit ---
     GUEST_RATE_LIMIT: str = os.getenv("GUEST_RATE_LIMIT", "20/hour")
+    # Visitante é limitado por IP; sem isso, usuário logado (conta grátis, trivial
+    # de criar) tinha zero limite em /chat/send — fácil de abusar pra estourar
+    # custo/cota das chaves de LLM. Chave aqui é o user_id (do JWT), não o IP.
+    AUTH_RATE_LIMIT: str = os.getenv("AUTH_RATE_LIMIT", "60/hour")
 
     # --- Mod parqueado ---
     MOD_API_TOKEN: str | None = os.getenv("MOD_API_TOKEN")

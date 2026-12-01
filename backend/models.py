@@ -5,7 +5,7 @@ modelos de credencial/token aqui. Estes modelos descrevem só o que entra e sai
 dos endpoints já autenticados + o chat público.
 """
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import UploadFile as FastAPIUploadFile
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
@@ -88,13 +88,24 @@ class ChatHistory(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ChatTurn(BaseModel):
+    """Uma mensagem do histórico de visitante. Validado estritamente (role/tamanho/
+    quantidade) porque esse campo é texto livre do cliente que vai direto pro
+    prompt do LLM — sem schema, dava pra injetar falas falsas de 'ValleyBot'
+    tentando mudar a persona ou as regras do sistema (prompt injection)."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=2000)
+
+
 class ChatSendRequest(BaseModel):
-    message: str = Field(..., min_length=1, description="Mensagem do usuário.")
+    message: str = Field(..., min_length=1, max_length=2000, description="Mensagem do usuário.")
     chat_id: Optional[str] = Field(
         None, description="Só para usuário logado: continua um chat existente."
     )
-    history: Optional[list[dict]] = Field(
+    history: Optional[list[ChatTurn]] = Field(
         None,
+        max_length=20,
         description=(
             "Só para visitante: contexto da conversa como lista de "
             "`{role, content}` (o backend não persiste nada de visitante)."
@@ -112,6 +123,27 @@ class ChatSendResponse(BaseModel):
     response: str
     chat_id: Optional[str] = None
     guest: bool
+
+
+class SuggestionsResponse(BaseModel):
+    suggestions: list[str]
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "suggestions": [
+                    "Qual o presente favorito do Sebastian?",
+                    "Como maximizar o lucro no primeiro ano?",
+                ]
+            }
+        }
+    )
+
+
+class ChatRenameRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=100)
+
+    model_config = ConfigDict(json_schema_extra={"example": {"title": "Dicas de pesca"}})
 
 
 # --------------------------------------------------------------------------- #

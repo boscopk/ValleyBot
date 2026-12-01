@@ -6,7 +6,8 @@ from backend.auth.security import (
     get_current_active_user,
     get_current_active_user_optional,
 )
-from backend.chat.pipeline import generate_response
+from backend.chat.pipeline import generate_chat_title, generate_response
+from backend.chat.suggestions import get_suggestions
 from backend.config import settings
 from backend.db.supabase import (
     create_chat,
@@ -18,16 +19,31 @@ from backend.db.supabase import (
     update_chat,
     update_user_stats,
 )
-from backend.models import ChatHistory, ChatSendRequest, ChatSendResponse, Message
-from backend.rate_limit import enforce_guest_chat_limit
+from backend.models import (
+    ChatHistory,
+    ChatRenameRequest,
+    ChatSendRequest,
+    ChatSendResponse,
+    Message,
+    SuggestionsResponse,
+)
+from backend.rate_limit import enforce_auth_chat_limit, enforce_guest_chat_limit
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 _GUEST_429 = {
     status.HTTP_429_TOO_MANY_REQUESTS: {
-        "description": "Rate limit de visitante atingido. Header `Retry-After` indica os segundos."
+        "description": "Rate limit atingido (visitante por IP, logado por usuário). "
+        "Header `Retry-After` indica os segundos."
     }
 }
+_CHAT_403 = {status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}}
+
+
+async def _assert_owns_chat(user_id: str, chat_id: str) -> None:
+    chats = await get_user_chats(user_id)
+    if not any(c["id"] == chat_id for c in chats):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
 
 
 @router.post(
@@ -36,10 +52,11 @@ _GUEST_429 = {
     summary="Envia uma mensagem e recebe a resposta do assistente",
     description=(
         "**Visitante** (sem `Authorization`): responde sem persistir nada, sujeito a "
-        "rate limit por IP. O front pode mandar `history` para dar contexto.\n\n"
+        "rate limit por IP. O front pode mandar `history` para dar contexto "
+        "(máx. 20 turnos, 2000 caracteres cada).\n\n"
         "**Logado** (`Authorization: Bearer <token do Supabase>`): cria/atualiza o "
         "chat, salva as mensagens e as estatísticas; o histórico vem do banco e "
-        "`chat_id` continua uma conversa existente."
+        "`chat_id` continua uma conversa existente. Sujeito a rate limit por usuário."
     ),
     responses=_GUEST_429,
 )
@@ -52,41 +69,44 @@ async def send_message(
     if not message:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mensagem vazia")
 
-    # 1) Visitante → rate limit e resposta efêmera
+    # 1) Visitante → rate limit por IP e resposta efêmera
     if not current_user:
         enforce_guest_chat_limit(request)
-        assistant_response = await generate_response(message, history=payload.history)
+        guest_history = [t.model_dump() for t in payload.history] if payload.history else None
+        assistant_response = await generate_response(message, history=guest_history)
         return {"response": assistant_response, "chat_id": None, "guest": True}
 
-    # 2) Usuário autenticado
+    # 2) Usuário autenticado → rate limit por usuário (conta é grátis e trivial
+    # de criar; sem isso não tinha limite nenhum aqui, só o de visitante por IP)
     user_id = current_user["id"]
+    enforce_auth_chat_limit(user_id)
     chat_id = payload.chat_id
 
-    if not chat_id:
-        new_chat = await create_chat(
-            user_id=user_id,
-            title=message[:30] + "..." if len(message) > 30 else message,
-            season="spring",
-            day=1,
-            last_message=message,
-        )
-        if not new_chat:
-            raise HTTPException(status_code=500, detail="Erro ao criar novo chat")
-        chat_id = new_chat["id"]
+    is_new_chat = not chat_id
+    if is_new_chat:
         db_history: List[Dict[str, str]] = []
-        await update_user_stats(user_id, increment_sessions=1)
     else:
         # chat_id veio do front (ex.: cache local) — confirma que existe e é do
         # usuário antes de tentar continuar; senão o insert de mensagem quebra
         # lá na frente com uma FK violation confusa em vez de um erro claro.
-        chats = await get_user_chats(user_id)
-        if not any(c["id"] == chat_id for c in chats):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
+        await _assert_owns_chat(user_id, chat_id)
         prior = await get_chat_messages(chat_id) or []
         db_history = [{"role": m["role"], "content": m["content"]} for m in prior]
         await update_chat(chat_id=chat_id, last_message=message)
 
     assistant_response = await generate_response(message, history=db_history)
+
+    if is_new_chat:
+        # Só agora (depois da resposta) dá pra resumir a troca inteira num
+        # título curto, em vez de só copiar o começo da mensagem do usuário.
+        title = await generate_chat_title(message, assistant_response)
+        new_chat = await create_chat(
+            user_id=user_id, title=title, season="spring", day=1, last_message=message
+        )
+        if not new_chat:
+            raise HTTPException(status_code=500, detail="Erro ao criar novo chat")
+        chat_id = new_chat["id"]
+        await update_user_stats(user_id, increment_sessions=1)
 
     user_message = await create_message(
         chat_id=chat_id, user_id=user_id, role="user", content=message
@@ -107,6 +127,20 @@ async def send_message(
 
 
 @router.get(
+    "/suggestions",
+    response_model=SuggestionsResponse,
+    summary="Sugestões de pergunta pra tela inicial (sem chat ainda)",
+    description=(
+        "Público (não exige login). 4 sugestões sorteadas de um pool gerado por "
+        "LLM e cacheado em memória por até 24h — não gera nada na hora da chamada "
+        "na maioria das vezes, então não tem custo por visita."
+    ),
+)
+async def chat_suggestions():
+    return {"suggestions": await get_suggestions()}
+
+
+@router.get(
     "/history",
     response_model=List[ChatHistory],
     summary="Lista os chats do usuário logado",
@@ -119,26 +153,42 @@ async def get_chat_history(current_user=Depends(get_current_active_user)):
     "/messages/{chat_id}",
     response_model=List[Message],
     summary="Mensagens de um chat do usuário logado",
-    responses={status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}},
+    responses=_CHAT_403,
 )
 async def get_messages_by_chat(chat_id: str, current_user=Depends(get_current_active_user)):
-    chats = await get_user_chats(current_user["id"])
-    if not any(chat["id"] == chat_id for chat in chats):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
+    await _assert_owns_chat(current_user["id"], chat_id)
     return await get_chat_messages(chat_id)
+
+
+@router.patch(
+    "/history/{chat_id}",
+    response_model=ChatHistory,
+    summary="Renomeia um chat do usuário logado",
+    responses=_CHAT_403,
+)
+async def rename_chat_history(
+    chat_id: str,
+    data: ChatRenameRequest,
+    current_user=Depends(get_current_active_user),
+):
+    await _assert_owns_chat(current_user["id"], chat_id)
+    updated = await update_chat(chat_id=chat_id, title=data.title.strip())
+    if not updated:
+        raise HTTPException(status_code=500, detail="Erro ao renomear chat")
+    await create_user_log(current_user["id"], "rename_chat", {"chat_id": chat_id})
+    return updated
 
 
 @router.delete(
     "/history/{chat_id}",
     summary="Exclui um chat e suas mensagens",
-    responses={status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}},
+    responses=_CHAT_403,
 )
 async def delete_chat_history(chat_id: str, current_user=Depends(get_current_active_user)):
-    chats = await get_user_chats(current_user["id"])
-    if not any(chat["id"] == chat_id for chat in chats):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
+    await _assert_owns_chat(current_user["id"], chat_id)
     if not await delete_chat(chat_id):
         raise HTTPException(status_code=500, detail="Erro ao excluir chat")
+    await create_user_log(current_user["id"], "delete_chat", {"chat_id": chat_id})
     return {"message": "Chat excluído com sucesso"}
 
 
