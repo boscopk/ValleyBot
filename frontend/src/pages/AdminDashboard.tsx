@@ -124,7 +124,7 @@ const AdminDashboard = () => {
     .slice(0, 5);
 
   return (
-    <div className="min-h-screen bg-gradient-sky relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-sky relative">
       <div
         className="absolute inset-0 opacity-5 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${farmBackground})` }}

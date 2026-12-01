@@ -69,7 +69,7 @@ const Profile = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-sky relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-sky relative">
       {/* Background Image */}
       <div
         className="absolute inset-0 opacity-5 bg-cover bg-center bg-no-repeat"

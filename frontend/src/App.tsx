@@ -168,13 +168,19 @@ const AppLayout = () => {
       ref={wrapperRef}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
     >
-      <div className="flex min-h-screen w-full">
+      {/* h-screen (não min-h-screen!): precisa ser uma altura FIXA, não um
+          mínimo, pra StardewChat's h-full (que depende de toda a cadeia de
+          ancestrais ter altura definida) conseguir conter o scroll da lista
+          de mensagens internamente. Com min-h-screen, uma resposta grande
+          fazia a página INTEIRA crescer (empurrando o input pra fora da
+          tela) em vez de só a lista de mensagens rolar por dentro. */}
+      <div className="flex h-screen w-full">
         <AppSidebar />
         {/* Alça de redimensionar — fica bem na borda do sidebar (que é
             position:fixed por dentro do componente Sidebar; isto aqui é só o
             "espaçador" em fluxo normal logo depois dele). */}
         <SidebarResizeHandle wrapperRef={wrapperRef} startResize={startResize} />
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col min-h-0">
           {/* ChatProvider mora aqui, acima do <Outlet> E do AppHeader (que
               também lê `messages` dele pra saber se mostra o título), de
               propósito: "/" e "/chat/:chatId" são <Route>s diferentes, então
@@ -183,7 +189,14 @@ const AppLayout = () => {
               porque AppLayout não remonta (é a rota de layout). */}
           <ChatProvider>
             <AppHeader />
-            <main className="flex-1 flex flex-col min-h-0">
+            {/* overflow-y-auto: páginas como Profile/Admin (altura de
+                conteúdo normal, sem scroll próprio) precisam de algum
+                ancestral que vire scrollável quando o conteúdo passa de
+                100vh-header — sem isso, min-h-0 só corta o excesso, sem
+                deixar alcançável. Pro chat isso nunca entra em ação: o
+                StardewChat já ocupa exatamente h-full com overflow-hidden
+                próprio e rolagem interna via ScrollArea. */}
+            <main className="flex-1 flex flex-col min-h-0 overflow-y-auto">
               <Suspense fallback={<PageLoader />}>
                 <Outlet />
               </Suspense>
