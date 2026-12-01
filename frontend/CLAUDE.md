@@ -54,29 +54,25 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 
 Erros: `{ "detail": "..." }` (ou lista, em `422`).
 
-## O que está desalinhado hoje (a refatoração)
+## Histórico da refatoração
 
-`src/services/api.ts` e `src/contexts/AuthContext.tsx` ainda usam a **auth antiga**
-(custom `/auth/register` + `/auth/login`, token manual) e chamam as rotas **sem o
-prefixo `/api/v1`**. Tarefas:
+Tudo abaixo já foi feito (em sessões anteriores): `services/api.ts` no contrato
+novo; `AuthContext.tsx` sobre `supabase.auth`; `Auth.tsx`/`AuthCallback.tsx`/
+`ResetPassword.tsx`; `useChat.ts` com `history`/`429` de visitante; `.env` fora
+do versionamento; `*Old.tsx` deletados; chat migrado pra TanStack Query; polish
+visual (tema, empty state com sugestões, `ThinkingIndicator`); Markdown nas
+respostas do bot; sidebar com histórico em linha única.
 
-1. ✅ **`src/services/api.ts`** — base URL de env + prefixo `/api/v1`, headers async via
-   `supabase.auth.getSession()`, `register`/`login` removidos, tipos alinhados ao
-   `openapi.json` (`Message.timestamp`, `User` = `/auth/me`), `ApiError` com `retryAfter`.
-2. ✅ **`src/contexts/AuthContext.tsx`** — reescrito sobre `supabase.auth` (`getSession` +
-   `onAuthStateChange`, PKCE). Métodos: `signInWithPassword`, `signUpWithPassword`,
-   `signInWithGoogle`, `signOut`, `resendConfirmationEmail`, `requestPasswordReset`,
-   `updatePassword`, `refreshProfile`. `user` vem do `/auth/me`; sincroniza avatar do Google.
-3. ✅ **`src/pages/Auth.tsx`** — refeito (rhf+zod): Google + abas Entrar/Criar conta,
-   tela "confirme o e-mail" com reenvio, fluxo "esqueci a senha". Novas telas:
-   `AuthCallback.tsx` (`/auth/callback`) e `ResetPassword.tsx` (`/auth/reset-password`).
-   ⚠️ Depende de config no painel do Supabase — ver `memory/supabase-auth-setup`.
-4. ⏳ **`src/hooks/useChat.ts`** — campo `timestamp` já ajustado; falta o fluxo de
-   visitante mandar `history` e tratar `429`/`Retry-After` (vem junto da migração p/ Query).
-5. ✅ **`.env`** — `VITE_API_BASE_URL` adicionada; `.env` saiu do versionamento (`.env.example`).
-6. ⏳ **Limpar** os arquivos `*Old.tsx` (`StardewChatOld`, `AppSidebarOld`, `ProfileOld`).
-7. ⏳ Migrar as chamadas de dados para **TanStack Query** (resolve o bug das instâncias
-   separadas de `useChat` em `AppSidebar` × `StardewChat`).
+**Bug corrigido (2026-11-30):** depois do polish visual, mandar a primeira
+mensagem logado fazia a conversa "sumir" da tela e só sobrar no sidebar. Causa:
+`/` e `/chat/:chatId` são `<Route>`s diferentes — navegar de uma pra outra
+remonta o componente de página, e o estado da conversa vivia em `useState`
+dentro dele. Fix: estado da conversa saiu de `src/hooks/useChat.ts` pra
+`src/contexts/ChatContext.tsx` (`ChatProvider` + `useChat`), montado em
+`AppLayout` (`App.tsx`) **acima** do `<Outlet>` — como rota de layout, não
+remonta ao trocar de página filha. `useChat.ts` ficou só com
+`useChatHistory`/`useDeleteChat` (histórico do sidebar, sempre esteve em
+`useQuery`/`useMutation`, nunca teve esse problema).
 
 ### Coordenação com o back-end (auth)
 `public.profiles` precisa ganhar uma linha a cada novo usuário do Supabase, copiando
