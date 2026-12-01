@@ -83,6 +83,9 @@ export default {
 				'gradient-harvest': 'var(--gradient-harvest)',
 				'gradient-sky': 'var(--gradient-sky)'
 			},
+			fontFamily: {
+				display: ['"Fraunces"', 'ui-serif', 'serif']
+			},
 			borderRadius: {
 				lg: 'var(--radius)',
 				md: 'calc(var(--radius) - 2px)',

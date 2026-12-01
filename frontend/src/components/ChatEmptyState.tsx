@@ -48,7 +48,7 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
       </div>
 
       <div className="space-y-1.5">
-        <h2 className="text-xl font-semibold text-foreground">
+        <h2 className="font-display text-2xl font-semibold text-foreground">
           Como posso ajudar no vale hoje?
         </h2>
         <p className="text-sm text-muted-foreground">

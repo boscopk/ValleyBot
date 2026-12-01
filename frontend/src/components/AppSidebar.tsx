@@ -55,7 +55,7 @@ export function AppSidebar() {
             <Sparkles className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h1 className="text-base font-semibold text-foreground">ValleyBot</h1>
+            <h1 className="font-display text-base font-semibold text-foreground">ValleyBot</h1>
             <p className="text-xs text-muted-foreground">Assistente Stardew Valley</p>
           </div>
         </div>

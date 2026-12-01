@@ -38,6 +38,7 @@ export function StardewChat() {
         className="absolute inset-0 opacity-10 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${farmBackground})` }}
       />
+      <div className="absolute inset-0 bg-paper-grain" />
 
       {isGuest && (
         <div className="relative z-10 bg-accent/20 border-b border-accent/30 px-4 py-2 text-center text-xs text-muted-foreground">
