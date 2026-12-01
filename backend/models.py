@@ -125,6 +125,21 @@ class ChatSendResponse(BaseModel):
     guest: bool
 
 
+class SuggestionsResponse(BaseModel):
+    suggestions: list[str]
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "suggestions": [
+                    "Qual o presente favorito do Sebastian?",
+                    "Como maximizar o lucro no primeiro ano?",
+                ]
+            }
+        }
+    )
+
+
 class ChatRenameRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=100)
 

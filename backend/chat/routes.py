@@ -7,6 +7,7 @@ from backend.auth.security import (
     get_current_active_user_optional,
 )
 from backend.chat.pipeline import generate_chat_title, generate_response
+from backend.chat.suggestions import get_suggestions
 from backend.config import settings
 from backend.db.supabase import (
     create_chat,
@@ -24,6 +25,7 @@ from backend.models import (
     ChatSendRequest,
     ChatSendResponse,
     Message,
+    SuggestionsResponse,
 )
 from backend.rate_limit import enforce_auth_chat_limit, enforce_guest_chat_limit
 
@@ -122,6 +124,20 @@ async def send_message(
     await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
 
     return {"response": assistant_response, "chat_id": chat_id, "guest": False}
+
+
+@router.get(
+    "/suggestions",
+    response_model=SuggestionsResponse,
+    summary="Sugestões de pergunta pra tela inicial (sem chat ainda)",
+    description=(
+        "Público (não exige login). 4 sugestões sorteadas de um pool gerado por "
+        "LLM e cacheado em memória por até 24h — não gera nada na hora da chamada "
+        "na maioria das vezes, então não tem custo por visita."
+    ),
+)
+async def chat_suggestions():
+    return {"suggestions": await get_suggestions()}
 
 
 @router.get(
