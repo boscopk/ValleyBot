@@ -73,7 +73,7 @@ export function FeedbackDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2 border-wood-dark/40">
+        <Button variant="outline" className="gap-2 rounded-xl border-wood-dark/40">
           <MessageSquareHeart className="h-4 w-4" />
           Enviar feedback
         </Button>
@@ -132,7 +132,11 @@ export function FeedbackDialog() {
           </div>
 
           <DialogFooter>
-            <Button type="submit" className="bg-gradient-farm" disabled={sendFeedback.isPending}>
+            <Button
+              type="submit"
+              className="rounded-xl bg-gradient-farm"
+              disabled={sendFeedback.isPending}
+            >
               {sendFeedback.isPending ? "Enviando..." : "Enviar"}
             </Button>
           </DialogFooter>

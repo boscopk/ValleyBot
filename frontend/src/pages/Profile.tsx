@@ -75,14 +75,15 @@ const Profile = () => {
         className="absolute inset-0 opacity-5 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${farmBackground})` }}
       />
+      <div className="absolute inset-0 bg-paper-grain" />
 
       <div className="max-w-2xl mx-auto p-6 space-y-6 relative z-10">
         {/* Header do Perfil */}
-        <Card className="bg-gradient-harvest border-accent/20">
+        <Card className="panel-wood border-0">
           <CardHeader className="text-center">
             <div className="flex flex-col items-center space-y-4">
               <div className="relative">
-                <Avatar className="w-24 h-24 border-4 border-accent">
+                <Avatar className="w-24 h-24 border-4 border-wood-dark shadow-soft">
                   <AvatarImage src={user?.avatar_url ?? undefined} alt="Avatar do usuário" />
                   <AvatarFallback className="text-lg font-bold bg-primary text-primary-foreground">
                     {user?.username?.charAt(0).toUpperCase() ?? "U"}
@@ -111,21 +112,24 @@ const Profile = () => {
               </div>
 
               <div className="space-y-2">
-                <CardTitle className="text-2xl text-foreground">
+                <CardTitle className="text-2xl text-wood-ink">
                   {user?.username || "Fazendeiro"}
                 </CardTitle>
-                <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                <div className="flex items-center justify-center gap-2 text-wood-ink/70">
                   <Mail className="w-4 h-4" />
                   <span>{user?.email}</span>
                 </div>
-                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <p className="flex items-center justify-center gap-2 text-sm text-wood-ink/70">
                   <Calendar className="w-4 h-4" />
                   Membro desde{" "}
                   {user?.created_at
                     ? new Date(user.created_at).toLocaleDateString("pt-BR")
                     : "—"}
                 </p>
-                <Badge variant="secondary" className="bg-accent text-accent-foreground">
+                <Badge
+                  variant="secondary"
+                  className="border border-wood-dark/40 bg-card/90 text-wood-ink"
+                >
                   <Star className="w-3 h-3 mr-1" />
                   {user?.is_admin ? "Administrador" : "Fazendeiro"}
                 </Badge>
@@ -135,7 +139,7 @@ const Profile = () => {
         </Card>
 
         {/* Editar perfil */}
-        <Card className="bg-card/90 backdrop-blur-sm border-border/50">
+        <Card className="border-wood-bevel bg-card/90 backdrop-blur-sm">
           <CardHeader>
             <CardTitle>Editar perfil</CardTitle>
             <CardDescription>Atualize seu nome de usuário e uma breve bio.</CardDescription>
@@ -165,7 +169,7 @@ const Profile = () => {
               </div>
               <Button
                 type="submit"
-                className="bg-gradient-farm"
+                className="rounded-xl bg-gradient-farm"
                 disabled={updateProfile.isPending || !formState.isDirty}
               >
                 {updateProfile.isPending ? "Salvando..." : "Salvar alterações"}
@@ -175,7 +179,7 @@ const Profile = () => {
         </Card>
 
         {/* Feedback e doação */}
-        <Card className="bg-card/90 backdrop-blur-sm border-border/50">
+        <Card className="border-wood-bevel bg-card/90 backdrop-blur-sm">
           <CardHeader>
             <CardTitle>Comunidade</CardTitle>
             <CardDescription>

@@ -65,7 +65,7 @@ export function DonationDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-gradient-harvest text-foreground hover:brightness-105">
+        <Button className="gap-2 rounded-xl bg-gradient-harvest text-foreground hover:brightness-105">
           <HeartHandshake className="h-4 w-4" />
           Apoiar o projeto
         </Button>
@@ -119,7 +119,7 @@ export function DonationDialog() {
           <DialogFooter>
             <Button
               type="submit"
-              className="bg-gradient-harvest text-foreground"
+              className="rounded-xl bg-gradient-harvest text-foreground"
               disabled={sendDonation.isPending}
             >
               {sendDonation.isPending ? "Enviando..." : "Confirmar"}
