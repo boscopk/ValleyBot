@@ -3,13 +3,15 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, useMatch } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { PageLoader } from "@/components/PageLoader";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ChatProvider } from "@/contexts/ChatContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { useChatHistory } from "@/hooks/useChat";
+import { useResizableSidebar } from "@/hooks/useResizableSidebar";
 
 // Cada rota vira um chunk próprio, carregado só quando visitada.
 const Index = lazy(() => import("./pages/Index"));
@@ -25,31 +27,61 @@ const queryClient = new QueryClient({
   },
 });
 
-const AppLayout = () => (
-  <SidebarProvider>
-    <div className="flex min-h-screen w-full">
-      <AppSidebar />
-      <div className="flex-1 flex flex-col">
-        <header className="h-12 flex items-center gap-2 panel-wood px-3">
-          <SidebarTrigger className="text-wood-ink hover:bg-black/10 hover:text-wood-ink" />
-          <span className="font-display text-base font-semibold text-wood-ink">ValleyBot</span>
-        </header>
-        <main className="flex-1 flex flex-col">
-          {/* ChatProvider mora aqui, acima do <Outlet>, de propósito: "/" e
-              "/chat/:chatId" são <Route>s diferentes, então o componente de
-              página remonta ao navegar entre elas — qualquer estado da
-              conversa guardado nele se perderia. Aqui ele sobrevive porque
-              AppLayout não remonta (é a rota de layout). */}
-          <ChatProvider>
-            <Suspense fallback={<PageLoader />}>
-              <Outlet />
-            </Suspense>
-          </ChatProvider>
-        </main>
+/** Título da conversa ativa pro header — cai pra "ValleyBot" fora de um chat. */
+function HeaderTitle() {
+  const match = useMatch("/chat/:chatId");
+  const chatId = match?.params.chatId;
+  const { data: chatHistory } = useChatHistory();
+  const title = chatId ? chatHistory?.find((c) => c.id === chatId)?.title : undefined;
+
+  return (
+    <span className="truncate font-display text-sm font-medium text-foreground">
+      {title ?? "ValleyBot"}
+    </span>
+  );
+}
+
+const AppLayout = () => {
+  const { width: sidebarWidth, startResize } = useResizableSidebar();
+
+  return (
+    <SidebarProvider
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
+    >
+      <div className="flex min-h-screen w-full">
+        <AppSidebar />
+        {/* Alça de redimensionar — fica bem na borda do sidebar (que é
+            position:fixed por dentro do componente Sidebar; isto aqui é só o
+            "espaçador" em fluxo normal logo depois dele). */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionar barra lateral"
+          onMouseDown={startResize}
+          className="hidden md:block w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-wood-ring/60 active:bg-wood-ring"
+        />
+        <div className="flex-1 flex flex-col">
+          <header className="h-12 flex items-center gap-2 border-b border-border/60 bg-background/80 px-3 backdrop-blur-sm">
+            <SidebarTrigger />
+            <HeaderTitle />
+          </header>
+          <main className="flex-1 flex flex-col">
+            {/* ChatProvider mora aqui, acima do <Outlet>, de propósito: "/" e
+                "/chat/:chatId" são <Route>s diferentes, então o componente de
+                página remonta ao navegar entre elas — qualquer estado da
+                conversa guardado nele se perderia. Aqui ele sobrevive porque
+                AppLayout não remonta (é a rota de layout). */}
+            <ChatProvider>
+              <Suspense fallback={<PageLoader />}>
+                <Outlet />
+              </Suspense>
+            </ChatProvider>
+          </main>
+        </div>
       </div>
-    </div>
-  </SidebarProvider>
-);
+    </SidebarProvider>
+  );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
