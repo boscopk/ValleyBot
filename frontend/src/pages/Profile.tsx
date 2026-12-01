@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUpdateProfile, useUploadAvatar } from "@/hooks/useProfile";
+import { FeedbackDialog } from "@/components/FeedbackDialog";
+import { DonationDialog } from "@/components/DonationDialog";
 import farmBackground from "@/assets/farm-background.jpg";
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
@@ -169,6 +171,20 @@ const Profile = () => {
                 {updateProfile.isPending ? "Salvando..." : "Salvar alterações"}
               </Button>
             </form>
+          </CardContent>
+        </Card>
+
+        {/* Feedback e doação */}
+        <Card className="bg-card/90 backdrop-blur-sm border-border/50">
+          <CardHeader>
+            <CardTitle>Comunidade</CardTitle>
+            <CardDescription>
+              Manda um feedback ou ajuda a manter o ValleyBot no ar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <FeedbackDialog />
+            <DonationDialog />
           </CardContent>
         </Card>
       </div>
