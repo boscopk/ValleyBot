@@ -67,6 +67,13 @@ export default {
 					foreground: 'hsl(var(--accent-berry-foreground))'
 				},
 				harvest: 'hsl(var(--accent-strong))',
+				wood: {
+					DEFAULT: 'hsl(var(--wood))',
+					dark: 'hsl(var(--wood-dark))',
+					ring: 'hsl(var(--wood-ring))',
+					light: 'hsl(var(--wood-light))',
+					ink: 'hsl(var(--wood-ink))'
+				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
 					foreground: 'hsl(var(--sidebar-foreground))',
@@ -82,6 +89,9 @@ export default {
 				'gradient-farm': 'var(--gradient-farm)',
 				'gradient-harvest': 'var(--gradient-harvest)',
 				'gradient-sky': 'var(--gradient-sky)'
+			},
+			fontFamily: {
+				display: ['"Fraunces"', 'ui-serif', 'serif']
 			},
 			borderRadius: {
 				lg: 'var(--radius)',

@@ -8,12 +8,15 @@ import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useChat } from "@/contexts/ChatContext";
 import { Loader2 } from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
+import junimoDefault from "@/assets/junimo.png";
+import { junimoForChat } from "@/lib/junimoVariants";
 
 export function StardewChat() {
-  const { messages, isLoadingChat, isSending, sendMessage, isGuest } =
+  const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId } =
     useChat();
   const navigate = useNavigate();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const assistantAvatar = activeChatId ? junimoForChat(activeChatId) : junimoDefault;
 
   const scrollToBottom = () => {
     const el = scrollAreaRef.current?.querySelector(
@@ -38,6 +41,7 @@ export function StardewChat() {
         className="absolute inset-0 opacity-10 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${farmBackground})` }}
       />
+      <div className="absolute inset-0 bg-paper-grain" />
 
       {isGuest && (
         <div className="relative z-10 bg-accent/20 border-b border-accent/30 px-4 py-2 text-center text-xs text-muted-foreground">
@@ -60,7 +64,9 @@ export function StardewChat() {
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
             ) : messages.length === 0 ? (
-              <ChatEmptyState onPick={handleSendMessage} />
+              <ChatEmptyState onPick={handleSendMessage}>
+                <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+              </ChatEmptyState>
             ) : (
               <>
                 {messages.map((message) => (
@@ -69,22 +75,28 @@ export function StardewChat() {
                     message={message.content}
                     isUser={message.role === "user"}
                     timestamp={new Date(message.timestamp)}
+                    assistantAvatar={assistantAvatar}
                   />
                 ))}
 
-                {isSending && <ThinkingIndicator />}
+                {isSending && <ThinkingIndicator avatarSrc={assistantAvatar} />}
               </>
             )}
           </div>
         </ScrollArea>
       </div>
 
-      {/* Input Area */}
-      <div className="relative z-10 bg-card/90 backdrop-blur-sm border-t border-border/50">
-        <div className="container mx-auto max-w-4xl">
-          <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+      {/* Input ancorado embaixo só depois que a conversa já começou — numa
+          conversa nova ele mora dentro do ChatEmptyState, centralizado junto
+          com a saudação (como a landing de novo chat do Claude), em vez de
+          grudado no rodapé desde o início. */}
+      {(isLoadingChat || messages.length > 0) && (
+        <div className="relative z-10 px-4 pb-4 pt-2">
+          <div className="container mx-auto max-w-4xl">
+            <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

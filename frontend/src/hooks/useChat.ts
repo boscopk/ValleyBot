@@ -32,3 +32,33 @@ export function useDeleteChat() {
     onError: () => toast.error('Erro ao excluir a conversa.'),
   });
 }
+
+/**
+ * Sugestões da tela de chat vazio. Público (sem gate de auth) e cacheado
+ * 24h no back — staleTime alto aqui evita rebuscar à toa a cada troca de
+ * conversa; falha na query não quebra nada, o componente cai pro fallback
+ * fixo local (ver ChatEmptyState).
+ */
+export function useSuggestions() {
+  return useQuery({
+    queryKey: qk.suggestions,
+    queryFn: () => apiService.getSuggestions(),
+    staleTime: 1000 * 60 * 60,
+    retry: false,
+  });
+}
+
+/** @see ApiService.renameChat — precisa do PATCH /chat/history/{id} no back. */
+export function useRenameChat() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      apiService.renameChat(id, title),
+    onSuccess: (_data, { id, title }) => {
+      queryClient.setQueryData<ChatHistory[]>(qk.chatHistory, (prev) =>
+        (prev ?? []).map((c) => (c.id === id ? { ...c, title } : c)),
+      );
+    },
+    onError: () => toast.error('Erro ao renomear a conversa.'),
+  });
+}

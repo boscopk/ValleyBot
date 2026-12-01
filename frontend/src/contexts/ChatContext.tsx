@@ -141,10 +141,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           guestHistory,
         );
 
-        setMessages((prev) => [
-          ...prev,
-          makeLocalMessage('assistant', res.response, res.chat_id ?? chatId),
-        ]);
+        const assistantMsg = makeLocalMessage(
+          'assistant',
+          res.response,
+          res.chat_id ?? chatId,
+        );
+        setMessages((prev) => [...prev, assistantMsg]);
 
         if (isAuthenticated) {
           queryClient.invalidateQueries({ queryKey: qk.chatHistory });
@@ -186,7 +188,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       activeChatId: chatId,
       isGuest: !isAuthenticated,
     }),
-    [messages, isLoadingChat, isSending, sendMessage, startNewChat, chatId, isAuthenticated],
+    [
+      messages,
+      isLoadingChat,
+      isSending,
+      sendMessage,
+      startNewChat,
+      chatId,
+      isAuthenticated,
+    ],
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

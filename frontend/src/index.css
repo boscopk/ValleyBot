@@ -47,7 +47,27 @@
     --input: 45 15% 90%;
     --ring: 100 40% 32%;
 
-    --radius: 0.75rem;
+    --radius: 1rem;
+
+    /* Madeira — extraída de prints reais do jogo (inventário/tooltip/menu
+       de construção): preenchimento dourado vivo, moldura dupla (contorno
+       marrom-avermelhado escuro + filete laranja vivo por dentro), texto
+       escuro sobre o dourado. Tons exatos, não os sprites do jogo. */
+    --wood: 36 90% 70%;
+    --wood-dark: 6 75% 16%;
+    --wood-ring: 29 85% 40%;
+    --wood-light: 36 95% 82%;
+    --wood-ink: 22 55% 16%;
+
+    /* Sidebar — trilha verde-escura "cozy", separada do conteúdo claro */
+    --sidebar-background: 100 30% 16%;
+    --sidebar-foreground: 45 30% 95%;
+    --sidebar-primary: 40 70% 68%;
+    --sidebar-primary-foreground: 25 25% 20%;
+    --sidebar-accent: 100 25% 24%;
+    --sidebar-accent-foreground: 45 30% 97%;
+    --sidebar-border: 100 22% 22%;
+    --sidebar-ring: 40 70% 68%;
 
     /* Chat specific colors */
     --chat-bubble-user: 95 35% 35%;
@@ -58,7 +78,7 @@
     /* Gradients */
     --gradient-farm: linear-gradient(135deg, hsl(100 40% 32%), hsl(125 35% 42%));
     --gradient-harvest: linear-gradient(135deg, hsl(40 70% 68%), hsl(28 65% 60%));
-    --gradient-sky: linear-gradient(180deg, hsl(45 25% 97%), hsl(200 15% 90%));
+    --gradient-sky: linear-gradient(180deg, hsl(45 35% 98%), hsl(40 28% 94%));
 
     /* Shadows */
     --shadow-soft: 0 4px 20px -2px hsl(25 15% 15% / 0.1);
@@ -103,6 +123,22 @@
     --input: 25 10% 18%;
     --ring: 100 30% 58%;
 
+    --wood: 34 55% 46%;
+    --wood-dark: 6 55% 12%;
+    --wood-ring: 29 60% 32%;
+    --wood-light: 36 60% 58%;
+    --wood-ink: 22 45% 90%;
+
+    /* Sidebar — ainda mais fechada que o fundo escuro, pra se destacar */
+    --sidebar-background: 100 18% 9%;
+    --sidebar-foreground: 45 20% 90%;
+    --sidebar-primary: 40 50% 58%;
+    --sidebar-primary-foreground: 25 25% 10%;
+    --sidebar-accent: 100 16% 16%;
+    --sidebar-accent-foreground: 45 20% 92%;
+    --sidebar-border: 100 14% 16%;
+    --sidebar-ring: 40 50% 58%;
+
     --chat-bubble-user: 100 30% 58%;
     --chat-bubble-user-foreground: 25 25% 8%;
     --chat-bubble-bot: 25 15% 20%;
@@ -110,7 +146,7 @@
 
     --gradient-farm: linear-gradient(135deg, hsl(100 30% 58%), hsl(125 25% 48%));
     --gradient-harvest: linear-gradient(135deg, hsl(40 50% 58%), hsl(28 45% 48%));
-    --gradient-sky: linear-gradient(180deg, hsl(25 25% 8%), hsl(200 10% 15%));
+    --gradient-sky: linear-gradient(180deg, hsl(25 25% 8%), hsl(28 18% 13%));
 
     --shadow-soft: 0 4px 20px -2px hsl(0 0% 0% / 0.3);
     --shadow-glow: 0 0 30px hsl(100 30% 58% / 0.3);
@@ -122,7 +158,110 @@
     @apply border-border;
   }
 
+  /* O Viewport do Radix ScrollArea envolve o conteúdo num wrapper interno
+     com display:table (pra saber medir overflow horizontal) — isso faz
+     qualquer filho com texto longo crescer pra caber a linha inteira,
+     quebrando truncate/flex-1/min-w-0 por dentro (é por isso que o "..." do
+     histórico ia parar fora da tela). Fix padrão da comunidade: forçar esse
+     wrapper a ser um bloco normal, que respeita 100% da largura. */
+  /* height (não só min-height!) é o que falta pra isso herdar a altura do
+     Viewport (que já é h-full) quando o conteúdo é mais baixo que a área
+     visível. min-height:100% sozinho não conta como altura "especificada"
+     pra fins de resolução de % nos NETOS (o min-h-full do nosso .container
+     logo abaixo) — o navegador trata como "depende do conteúdo" e ignora a
+     cadeia. height:100% resolve isso; como overflow aqui continua visible,
+     conversas longas ainda estouram pra baixo normalmente e o scroll (que é
+     do Viewport, não deste div) continua funcionando igual. */
+  [data-radix-scroll-area-viewport] > div {
+    display: block !important;
+    height: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  /* Textura leve de "papel", pra reforçar a vibe cottage sem precisar de
+     imagem nova — some sozinha em telas de alto contraste/zoom alto. */
+  .bg-paper-grain {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      hsl(var(--foreground) / 0.05) 1px,
+      transparent 0
+    );
+    background-size: 20px 20px;
+  }
+
+  /* Veio de madeira de verdade: ruído procedural gerado por filtro SVG
+     (public/wood-grain.svg — não é asset do jogo nem foto de banco de
+     imagem), tileável, em vez de listras de gradiente fingindo textura. */
+  .bg-wood-grain {
+    background-color: hsl(var(--wood));
+    background-image: url('/wood-grain.svg');
+    background-repeat: repeat;
+    background-size: 220px 220px;
+  }
+
+  /* Borda "de moldura": linha escura embaixo simulando o degrau de uma
+     tábua/botão de madeira entalhado. */
+  .border-wood-frame {
+    border: 2px solid hsl(var(--wood));
+    border-bottom-width: 4px;
+    border-bottom-color: hsl(var(--wood-dark));
+  }
+
+  /* Painel de madeira "de verdade": moldura dupla (contorno escuro + filete
+     laranja vivo por dentro) + veio real (wood-grain.svg), como as caixas
+     de diálogo do próprio Stardew — tons sampleados de prints do jogo,
+     textura procedural nossa, não os sprites do jogo. */
+  .panel-wood {
+    background-color: hsl(var(--wood));
+    background-image: url('/wood-grain.svg');
+    background-repeat: repeat;
+    background-size: 220px 220px;
+    border: 3px solid hsl(var(--wood-dark));
+    box-shadow:
+      inset 0 0 0 3px hsl(var(--wood-ring)),
+      0 4px 10px hsl(var(--wood-dark) / 0.35);
+  }
+
+  /* Variante clara: a mesma moldura dupla, sem preencher de dourado — pra
+     usar em cima de superfícies claras (cards no conteúdo principal, bolha
+     do bot) sem pesar a tela toda. */
+  .border-wood-bevel {
+    border: 3px solid hsl(var(--wood-dark));
+    box-shadow: inset 0 0 0 3px hsl(var(--wood-ring) / 0.65);
+  }
+
+  /* Título em faixa/pergaminho — como as barras de nome de prédio/loja do
+     Stardew: filete em cima/embaixo + "pontas de rolo" arredondadas. */
+  .scroll-title {
+    position: relative;
+    display: inline-block;
+    background-color: hsl(var(--wood));
+    background-image: url('/wood-grain.svg');
+    background-repeat: repeat;
+    background-size: 220px 220px;
+    border-top: 3px solid hsl(var(--wood-ring));
+    border-bottom: 3px solid hsl(var(--wood-ring));
+    color: hsl(var(--wood-ink));
+  }
+  .scroll-title::before,
+  .scroll-title::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 16px;
+    background-color: hsl(var(--wood-ring));
+    border-radius: 999px;
+  }
+  .scroll-title::before {
+    left: -8px;
+  }
+  .scroll-title::after {
+    right: -8px;
   }
 }

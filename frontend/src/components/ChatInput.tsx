@@ -28,7 +28,7 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-3 p-4 bg-card border-t border-border">
+    <form onSubmit={handleSubmit} className="flex gap-3 p-3.5 panel-wood rounded-full">
       <div className="flex-1 relative">
         <Input
           value={message}
@@ -37,22 +37,22 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
           placeholder="Pergunte sobre Stardew Valley..."
           disabled={isLoading}
           className={cn(
-            "pr-12 rounded-full border-2 focus:border-primary/50 focus:ring-primary/20",
+            "h-12 px-5 text-base rounded-full border-[3px] border-wood-dark/40 bg-card focus:border-primary/50 focus:ring-primary/20",
             "transition-smooth placeholder:text-muted-foreground/70"
           )}
         />
       </div>
-      
+
       <Button
         type="submit"
         disabled={!message.trim() || isLoading}
-        size="sm"
+        size="lg"
         className={cn(
-          "rounded-full px-4 bg-gradient-farm hover:shadow-glow",
+          "rounded-full px-6 bg-gradient-farm hover:shadow-glow",
           "transition-smooth disabled:opacity-50"
         )}
       >
-        <Send className="h-4 w-4" />
+        <Send className="h-5 w-5" />
         <span className="sr-only">Enviar mensagem</span>
       </Button>
     </form>

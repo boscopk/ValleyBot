@@ -223,12 +223,35 @@ class ApiService {
     return this.request<ChatHistory[]>('/chat/history');
   }
 
+  /**
+   * GET /api/v1/chat/suggestions — público, sempre devolve 4 strings.
+   * Cacheado no back por até 24h, então pode chamar à vontade (ex: no mount
+   * da tela de chat vazio) sem custo/latência extra na maioria das vezes.
+   */
+  getSuggestions(): Promise<{ suggestions: string[] }> {
+    return this.request<{ suggestions: string[] }>('/chat/suggestions');
+  }
+
   getChatMessages(chatId: string): Promise<Message[]> {
     return this.request<Message[]>(`/chat/messages/${chatId}`);
   }
 
   deleteChat(chatId: string): Promise<void> {
     return this.request<void>(`/chat/history/${chatId}`, { method: 'DELETE' });
+  }
+
+  /**
+   * PATCH /api/v1/chat/history/{chat_id} — ainda não existe no back-end
+   * (confirmado em 2026-12-01, só tem GET/DELETE em /chat/history/{chat_id}).
+   * Contrato esperado: body `{ title: string }`, devolve o `ChatHistory`
+   * atualizado (ou pelo menos `{ id, title }`). Até existir, essa chamada
+   * dá 404 — a UI trata o erro com um toast, não quebra.
+   */
+  renameChat(chatId: string, title: string): Promise<ChatHistory> {
+    return this.request<ChatHistory>(`/chat/history/${chatId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    });
   }
 }
 
