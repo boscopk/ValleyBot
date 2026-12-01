@@ -8,12 +8,15 @@ import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useChat } from "@/contexts/ChatContext";
 import { Loader2 } from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
+import junimoDefault from "@/assets/junimo.png";
+import { junimoForChat } from "@/lib/junimoVariants";
 
 export function StardewChat() {
-  const { messages, isLoadingChat, isSending, sendMessage, isGuest } =
+  const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId, celebratedIds } =
     useChat();
   const navigate = useNavigate();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const assistantAvatar = activeChatId ? junimoForChat(activeChatId) : junimoDefault;
 
   const scrollToBottom = () => {
     const el = scrollAreaRef.current?.querySelector(
@@ -70,6 +73,8 @@ export function StardewChat() {
                     message={message.content}
                     isUser={message.role === "user"}
                     timestamp={new Date(message.timestamp)}
+                    assistantAvatar={assistantAvatar}
+                    celebrate={celebratedIds.has(message.id)}
                   />
                 ))}
 

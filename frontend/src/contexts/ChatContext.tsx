@@ -41,6 +41,10 @@ interface ChatContextValue {
   startNewChat: () => void;
   activeChatId: string | null;
   isGuest: boolean;
+  /** ids de mensagens do assistente que acabaram de chegar nesta sessão —
+   * usado pra dar aquele "ta-da" só na resposta fresquinha, nunca em
+   * histórico recarregado. */
+  celebratedIds: Set<string>;
 }
 
 const ChatContext = createContext<ChatContextValue | undefined>(undefined);
@@ -68,6 +72,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoadingChat, setIsLoadingChat] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [celebratedIds, setCelebratedIds] = useState<Set<string>>(new Set());
   // quando acabamos de criar o chat, evita um reload que sobrescreveria o
   // estado que já tem a conversa.
   const skipNextLoad = useRef<string | null>(null);
@@ -141,10 +146,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           guestHistory,
         );
 
-        setMessages((prev) => [
-          ...prev,
-          makeLocalMessage('assistant', res.response, res.chat_id ?? chatId),
-        ]);
+        const assistantMsg = makeLocalMessage(
+          'assistant',
+          res.response,
+          res.chat_id ?? chatId,
+        );
+        setMessages((prev) => [...prev, assistantMsg]);
+        setCelebratedIds((prev) => new Set(prev).add(assistantMsg.id));
 
         if (isAuthenticated) {
           queryClient.invalidateQueries({ queryKey: qk.chatHistory });
@@ -185,8 +193,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       startNewChat,
       activeChatId: chatId,
       isGuest: !isAuthenticated,
+      celebratedIds,
     }),
-    [messages, isLoadingChat, isSending, sendMessage, startNewChat, chatId, isAuthenticated],
+    [
+      messages,
+      isLoadingChat,
+      isSending,
+      sendMessage,
+      startNewChat,
+      chatId,
+      isAuthenticated,
+      celebratedIds,
+    ],
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
