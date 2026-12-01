@@ -223,6 +223,15 @@ class ApiService {
     return this.request<ChatHistory[]>('/chat/history');
   }
 
+  /**
+   * GET /api/v1/chat/suggestions — público, sempre devolve 4 strings.
+   * Cacheado no back por até 24h, então pode chamar à vontade (ex: no mount
+   * da tela de chat vazio) sem custo/latência extra na maioria das vezes.
+   */
+  getSuggestions(): Promise<{ suggestions: string[] }> {
+    return this.request<{ suggestions: string[] }>('/chat/suggestions');
+  }
+
   getChatMessages(chatId: string): Promise<Message[]> {
     return this.request<Message[]>(`/chat/messages/${chatId}`);
   }

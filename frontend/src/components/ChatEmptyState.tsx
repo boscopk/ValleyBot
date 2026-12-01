@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSuggestions } from "@/hooks/useChat";
 import junimo from "@/assets/junimo.png";
 
 interface Suggestion {
@@ -21,8 +22,9 @@ interface Suggestion {
   accent: "primary" | "accent" | "berry";
 }
 
-// Pool maior do que o exibido de uma vez — a cada conversa nova sorteamos 4,
-// pra não ficar sempre a mesma telinha estática.
+// Fallback local — só usado se GET /chat/suggestions falhar (rede, etc), pra
+// tela nunca ficar sem sugestão nenhuma. Pool maior do que o exibido de uma
+// vez, sorteamos 4 a cada conversa nova.
 const SUGGESTION_POOL: Suggestion[] = [
   { icon: Sprout, label: "Quais os melhores cultivos para o verão?", accent: "primary" },
   { icon: Heart, label: "Quais presentes a Abigail mais gosta?", accent: "berry" },
@@ -55,6 +57,15 @@ const HEADINGS: Array<{ title: string; subtitle: string }> = [
   },
 ];
 
+// O back só manda o texto da pergunta (suggestions[0..3]) — ícone e cor vêm
+// daqui, associados por posição, não por conteúdo.
+const ICONS: Array<{ icon: LucideIcon; accent: Suggestion["accent"] }> = [
+  { icon: Gift, accent: "berry" },
+  { icon: Coins, accent: "primary" },
+  { icon: Gem, accent: "accent" },
+  { icon: Fish, accent: "accent" },
+];
+
 const accentClasses: Record<Suggestion["accent"], string> = {
   primary: "bg-primary/10 text-primary",
   accent: "bg-harvest/10 text-harvest",
@@ -81,7 +92,14 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
     () => HEADINGS[Math.floor(Math.random() * HEADINGS.length)],
     [],
   );
-  const suggestions = useMemo(() => shuffle(SUGGESTION_POOL).slice(0, 4), []);
+  const fallback = useMemo(() => shuffle(SUGGESTION_POOL).slice(0, 4), []);
+  const { data } = useSuggestions();
+
+  const suggestions: Suggestion[] = useMemo(() => {
+    const remote = data?.suggestions;
+    if (!remote?.length) return fallback;
+    return remote.slice(0, 4).map((label, i) => ({ label, ...ICONS[i % ICONS.length] }));
+  }, [data, fallback]);
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12 text-center">

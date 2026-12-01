@@ -28,7 +28,7 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-3 p-4 panel-wood">
+    <form onSubmit={handleSubmit} className="flex gap-3 p-3 panel-wood rounded-full">
       <div className="flex-1 relative">
         <Input
           value={message}

@@ -164,8 +164,17 @@
      quebrando truncate/flex-1/min-w-0 por dentro (é por isso que o "..." do
      histórico ia parar fora da tela). Fix padrão da comunidade: forçar esse
      wrapper a ser um bloco normal, que respeita 100% da largura. */
+  /* height (não só min-height!) é o que falta pra isso herdar a altura do
+     Viewport (que já é h-full) quando o conteúdo é mais baixo que a área
+     visível. min-height:100% sozinho não conta como altura "especificada"
+     pra fins de resolução de % nos NETOS (o min-h-full do nosso .container
+     logo abaixo) — o navegador trata como "depende do conteúdo" e ignora a
+     cadeia. height:100% resolve isso; como overflow aqui continua visible,
+     conversas longas ainda estouram pra baixo normalmente e o scroll (que é
+     do Viewport, não deste div) continua funcionando igual. */
   [data-radix-scroll-area-viewport] > div {
     display: block !important;
+    height: 100%;
   }
 
   body {

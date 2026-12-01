@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useMatch } from "react-router-dom";
+import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -180,12 +182,18 @@ export function AppSidebar() {
                           </div>
                         </TooltipTrigger>
                         <TooltipContent
-                          side="top"
+                          side="right"
                           align="start"
-                          sideOffset={4}
-                          className="max-w-[260px] border-wood-frame bg-wood text-wood-ink"
+                          sideOffset={10}
+                          className="max-w-[260px] space-y-0.5 border-wood-frame bg-wood text-wood-ink"
                         >
-                          {chat.title}
+                          <p className="text-sm font-medium leading-snug">{chat.title}</p>
+                          <p className="text-xs text-wood-ink/70">
+                            {formatDistanceToNow(new Date(chat.updated_at), {
+                              addSuffix: true,
+                              locale: ptBR,
+                            })}
+                          </p>
                         </TooltipContent>
                       </Tooltip>
                     )}

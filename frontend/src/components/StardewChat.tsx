@@ -84,8 +84,9 @@ export function StardewChat() {
         </ScrollArea>
       </div>
 
-      {/* Input Area */}
-      <div className="relative z-10">
+      {/* Input Area — flutuando com respiro nas bordas, não mais uma barra
+          quadrada colada no rodapé. */}
+      <div className="relative z-10 px-4 pb-4 pt-2">
         <div className="container mx-auto max-w-4xl">
           <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
         </div>
