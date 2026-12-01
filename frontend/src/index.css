@@ -172,19 +172,14 @@
     background-size: 20px 20px;
   }
 
-  /* Veio de madeira — listras diagonais em tons de --wood, pra dar textura
-     de "painel de madeira" sem precisar de imagem (CSS puro). */
+  /* Veio de madeira de verdade: ruído procedural gerado por filtro SVG
+     (public/wood-grain.svg — não é asset do jogo nem foto de banco de
+     imagem), tileável, em vez de listras de gradiente fingindo textura. */
   .bg-wood-grain {
-    background-image: repeating-linear-gradient(
-      115deg,
-      hsl(var(--wood-dark) / 0.55) 0px,
-      hsl(var(--wood-dark) / 0.55) 3px,
-      hsl(var(--wood-light) / 0.3) 3px,
-      hsl(var(--wood-light) / 0.3) 7px,
-      transparent 7px,
-      transparent 15px
-    );
     background-color: hsl(var(--wood));
+    background-image: url('/wood-grain.svg');
+    background-repeat: repeat;
+    background-size: 220px 220px;
   }
 
   /* Borda "de moldura": linha escura embaixo simulando o degrau de uma
@@ -196,19 +191,14 @@
   }
 
   /* Painel de madeira "de verdade": moldura grossa com baixo-relevo
-     (realce em cima, sombra embaixo) + veio, como as caixas de diálogo do
-     próprio Stardew — só que com tom/CSS nosso, não os sprites do jogo. */
+     (realce em cima, sombra embaixo) + veio real (wood-grain.svg), como as
+     caixas de diálogo do próprio Stardew — tom sampleado de um print do
+     jogo, textura procedural nossa, não os sprites do jogo. */
   .panel-wood {
     background-color: hsl(var(--wood));
-    background-image: repeating-linear-gradient(
-      115deg,
-      hsl(var(--wood-dark) / 0.55) 0px,
-      hsl(var(--wood-dark) / 0.55) 3px,
-      hsl(var(--wood-light) / 0.3) 3px,
-      hsl(var(--wood-light) / 0.3) 7px,
-      transparent 7px,
-      transparent 15px
-    );
+    background-image: url('/wood-grain.svg');
+    background-repeat: repeat;
+    background-size: 220px 220px;
     border: 3px solid hsl(var(--wood-dark));
     box-shadow:
       inset 0 2px 0 hsl(var(--wood-light) / 0.55),
