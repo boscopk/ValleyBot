@@ -155,11 +155,7 @@ export function AppSidebar() {
                           variant="ghost"
                           size="sm"
                           onClick={(e) => e.stopPropagation()}
-                          className={cn(
-                            "absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                            "group-hover:opacity-100 data-[state=open]:opacity-100",
-                            activeChatId === chat.id && "opacity-100",
-                          )}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 h-6 w-6 text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                         >
                           <MoreVertical className="h-3.5 w-3.5" />
                         </Button>

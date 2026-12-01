@@ -4,7 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Outlet, useMatch } from "react-router-dom";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { PageLoader } from "@/components/PageLoader";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -41,11 +41,36 @@ function HeaderTitle() {
   );
 }
 
+/**
+ * Precisa ser um componente à parte (em vez de inline em AppLayout) porque
+ * só dentro do <SidebarProvider> dá pra chamar useSidebar() — é de lá que
+ * vem o setOpen(false) que fecha o sidebar quando o arraste passa do limite.
+ */
+function SidebarResizeHandle({
+  wrapperRef,
+  startResize,
+}: {
+  wrapperRef: React.RefObject<HTMLDivElement>;
+  startResize: (e: React.MouseEvent, onCollapse: () => void) => void;
+}) {
+  const { setOpen } = useSidebar();
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Redimensionar barra lateral"
+      onMouseDown={(e) => startResize(e, () => setOpen(false))}
+      className="hidden md:block w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-wood-ring/60 active:bg-wood-ring"
+    />
+  );
+}
+
 const AppLayout = () => {
-  const { width: sidebarWidth, startResize } = useResizableSidebar();
+  const { wrapperRef, width: sidebarWidth, startResize } = useResizableSidebar();
 
   return (
     <SidebarProvider
+      ref={wrapperRef}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
     >
       <div className="flex min-h-screen w-full">
@@ -53,13 +78,7 @@ const AppLayout = () => {
         {/* Alça de redimensionar — fica bem na borda do sidebar (que é
             position:fixed por dentro do componente Sidebar; isto aqui é só o
             "espaçador" em fluxo normal logo depois dele). */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Redimensionar barra lateral"
-          onMouseDown={startResize}
-          className="hidden md:block w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-wood-ring/60 active:bg-wood-ring"
-        />
+        <SidebarResizeHandle wrapperRef={wrapperRef} startResize={startResize} />
         <div className="flex-1 flex flex-col">
           <header className="h-12 flex items-center gap-2 border-b border-border/60 bg-background/80 px-3 backdrop-blur-sm">
             <SidebarTrigger />
