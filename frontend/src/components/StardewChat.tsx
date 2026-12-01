@@ -64,7 +64,9 @@ export function StardewChat() {
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
             ) : messages.length === 0 ? (
-              <ChatEmptyState onPick={handleSendMessage} />
+              <ChatEmptyState onPick={handleSendMessage}>
+                <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+              </ChatEmptyState>
             ) : (
               <>
                 {messages.map((message) => (
@@ -84,13 +86,17 @@ export function StardewChat() {
         </ScrollArea>
       </div>
 
-      {/* Input Area — flutuando com respiro nas bordas, não mais uma barra
-          quadrada colada no rodapé. */}
-      <div className="relative z-10 px-4 pb-4 pt-2">
-        <div className="container mx-auto max-w-4xl">
-          <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+      {/* Input ancorado embaixo só depois que a conversa já começou — numa
+          conversa nova ele mora dentro do ChatEmptyState, centralizado junto
+          com a saudação (como a landing de novo chat do Claude), em vez de
+          grudado no rodapé desde o início. */}
+      {(isLoadingChat || messages.length > 0) && (
+        <div className="relative z-10 px-4 pb-4 pt-2">
+          <div className="container mx-auto max-w-4xl">
+            <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

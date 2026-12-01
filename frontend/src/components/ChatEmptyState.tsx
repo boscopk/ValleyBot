@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   Sprout,
   Heart,
@@ -83,9 +83,14 @@ function shuffle<T>(items: T[]): T[] {
 
 interface ChatEmptyStateProps {
   onPick: (message: string) => void;
+  /** O input de mensagem em si — fica logo abaixo da saudação, no meio da
+      tela, igual a landing de novo chat do Claude (em vez de preso no rodapé,
+      como antes). Some daqui e aparece ancorado embaixo assim que a
+      conversa começa (ver StardewChat). */
+  children: ReactNode;
 }
 
-export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
+export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
   // Sorteado uma vez por montagem (ou seja, a cada conversa nova que volta
   // pro estado vazio) — não re-sorteia a cada re-render da mesma tela.
   const heading = useMemo(
@@ -113,6 +118,8 @@ export function ChatEmptyState({ onPick }: ChatEmptyStateProps) {
         </h2>
         <p className="text-sm text-muted-foreground">{heading.subtitle}</p>
       </div>
+
+      <div className="w-full max-w-lg">{children}</div>
 
       <div className="grid w-full max-w-lg grid-cols-1 gap-2.5 sm:grid-cols-2">
         {suggestions.map(({ icon: Icon, label, accent }) => (
