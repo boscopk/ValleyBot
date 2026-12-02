@@ -92,7 +92,9 @@ const AdminDashboard = () => {
   const donations = useAdminDonations();
   const feedback = useAdminFeedback();
 
-  const donationTotal = donations.data?.reduce((sum, d) => sum + d.amount, 0) ?? 0;
+  // Só pagamento confirmado conta como arrecadado; Pix gerado e não pago fica 'pending'.
+  const paidDonations = donations.data?.filter((d) => d.status === "completed") ?? [];
+  const donationTotal = paidDonations.reduce((sum, d) => sum + d.amount, 0);
   const donationByMethod = donations.data
     ? Object.entries(groupCount(donations.data, (d) => d.payment_method)).map(
         ([label, value]) => ({ label, value }),
@@ -181,9 +183,9 @@ const AdminDashboard = () => {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Doações</p>
+                <p className="text-sm text-muted-foreground">Doações pagas</p>
                 <p className="font-display text-xl font-semibold text-foreground">
-                  {donations.data?.length ?? 0}
+                  {donations.isLoading ? "…" : paidDonations.length}
                 </p>
               </div>
             </div>

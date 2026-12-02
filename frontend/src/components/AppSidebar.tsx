@@ -36,8 +36,10 @@ import {
   LogOut,
   LogIn,
   ShieldCheck,
+  HeartHandshake,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { DonationDialog } from "@/components/DonationDialog";
 import { useChatHistory, useDeleteChat, useRenameChat } from "@/hooks/useChat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -240,6 +242,16 @@ export function AppSidebar() {
       <SidebarFooter className="p-2">
         <Separator className="mb-2 bg-sidebar-border" />
         <SidebarMenu>
+          <SidebarMenuItem>
+            <DonationDialog
+              trigger={
+                <SidebarMenuButton className="w-full justify-start p-3 gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                  <HeartHandshake className="h-4 w-4" />
+                  <span>Apoiar o projeto</span>
+                </SidebarMenuButton>
+              }
+            />
+          </SidebarMenuItem>
           {isAuthenticated ? (
             <>
               <SidebarMenuItem>

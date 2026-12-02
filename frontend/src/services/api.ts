@@ -65,9 +65,30 @@ export interface FeedbackPayload {
   title?: string | null;
 }
 
-export interface DonationPayload {
+export interface PixDonationPayload {
   amount: number;
-  payment_method: string;
+  /** Obrigatório pra visitante (o Mercado Pago exige no Pix); logado usa o da conta. */
+  email?: string;
+}
+
+export type DonationStatus = 'pending' | 'completed' | 'failed' | 'refunded';
+
+/** Retorno de POST /api/v1/donations/pix. */
+export interface PixDonation {
+  donation_id: string;
+  status: DonationStatus;
+  amount: number;
+  qr_code: string;
+  qr_code_base64: string | null;
+  ticket_url: string | null;
+  expires_at: string | null;
+}
+
+/** Retorno de GET /api/v1/donations/{id}. */
+export interface DonationStatusResponse {
+  donation_id: string;
+  status: DonationStatus;
+  amount: number;
 }
 
 /** Retorno de GET /api/v1/admin/feedback. */
@@ -97,7 +118,9 @@ export interface Donation {
   currency: string;
   status: string;
   payment_method: string;
+  mp_order_id?: string | null;
   created_at: string | null;
+  updated_at?: string | null;
 }
 
 /** Retorno de GET /api/v1/admin/users — mais rico que o `User` de /auth/me. */
@@ -234,11 +257,17 @@ class ApiService {
     });
   }
 
-  sendDonation(payload: DonationPayload): Promise<unknown> {
-    return this.request('/auth/donation', {
+  // ---- Doações (visitante ou logado) ----------------------------------------
+
+  createPixDonation(payload: PixDonationPayload): Promise<PixDonation> {
+    return this.request<PixDonation>('/donations/pix', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  }
+
+  getDonationStatus(donationId: string): Promise<DonationStatusResponse> {
+    return this.request<DonationStatusResponse>(`/donations/${encodeURIComponent(donationId)}`);
   }
 
   // ---- Chat ----------------------------------------------------------------
