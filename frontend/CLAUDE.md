@@ -101,12 +101,12 @@ consumido pelo front (commit "Sugestões vindas do back").
 `total_messages`/`total_sessions` por usuário) e `GET /admin/feedback` — tudo
 somado/agrupado no front, sem nada novo no back.
 
-**Falta série temporal.** Não dá pra mostrar "novos usuários por dia",
-"mensagens por dia" ou "receita por dia" porque o back só expõe contadores
-atuais, não histórico por data. Se quiser esse tipo de gráfico de
-crescimento depois, precisa de um endpoint novo de agregação por período
-(ex: `GET /admin/stats/daily?from=&to=` devolvendo uma série de pontos por
-dia) — até lá, o dashboard fica só com os totais de agora.
+**Série temporal — resolvido (2026-12-02).** `/admin/metricas`
+(`pages/AdminMetrics.tsx`) consome `GET /admin/metrics/{usage,ai,donations,gaps}`:
+perguntas por dia (visitante x logado), novos usuários, saúde da IA (provedor,
+fallback, erros, latência, rate limit), doações (conversão, ticket, por mês) e
+lacunas da base. `StatTile`/`BarList` ficam em `components/admin/AdminWidgets.tsx`.
+Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
 
 ## Rodando o back-end localmente (para testar o front)
 

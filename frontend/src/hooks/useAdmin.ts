@@ -15,7 +15,7 @@ export function useAdminFeedback(status?: string) {
   });
 }
 
-/** Contadores gerais (sem série temporal — o back só expõe o total atual). */
+/** Contadores gerais do momento (a série por dia vem de useAdminUsageMetrics). */
 export function useAdminStats() {
   const { user } = useAuth();
   return useQuery({
@@ -57,5 +57,43 @@ export function useUpdateFeedbackStatus() {
       toast.success('Status atualizado.');
     },
     onError: () => toast.error('Erro ao atualizar o status.'),
+  });
+}
+
+// ---- Métricas (página /admin/metricas) -------------------------------------
+
+export function useAdminUsageMetrics(days: number) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminUsageMetrics(days),
+    queryFn: () => apiService.getAdminUsageMetrics(days),
+    enabled: !!user?.is_admin,
+  });
+}
+
+export function useAdminAIMetrics(days: number) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminAIMetrics(days),
+    queryFn: () => apiService.getAdminAIMetrics(days),
+    enabled: !!user?.is_admin,
+  });
+}
+
+export function useAdminDonationMetrics() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminDonationMetrics,
+    queryFn: () => apiService.getAdminDonationMetrics(),
+    enabled: !!user?.is_admin,
+  });
+}
+
+export function useAdminKnowledgeGaps(days: number) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: qk.adminGaps(days),
+    queryFn: () => apiService.getAdminKnowledgeGaps(days),
+    enabled: !!user?.is_admin,
   });
 }

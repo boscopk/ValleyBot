@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 
 const LINKS = [
   { to: "/admin", label: "Visão geral", end: true },
+  { to: "/admin/metricas", label: "Métricas", end: false },
   { to: "/admin/feedback", label: "Feedbacks", end: false },
 ];
 
