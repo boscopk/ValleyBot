@@ -6,7 +6,10 @@ import path from "path";
 export default defineConfig({
   server: {
     host: "::",
-    port: 8080,
+    // Default do Vite. 8080 colide com a porta de debug remoto do CEF da
+    // Steam em muitas instalações (abre "localhost:8080" com a UI da Steam
+    // em vez do app) — evite voltar pra 8080.
+    port: 5173,
   },
   plugins: [react()],
   resolve: {

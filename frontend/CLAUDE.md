@@ -15,7 +15,8 @@ ChatGPT, com login e histórico). Parte do monorepo (ver `../README.md`); o back
 - Projeto foi gerado no **Lovable**, mas está sendo **desacoplado** dele (removidos
   `lovable-tagger`, metadados e o README do Lovable). Desconectar também o GitHub App
   do Lovable no site deles para parar o sync automático.
-- Dev server: `npm run dev` (porta **8080**).
+- Dev server: `npm run dev` (porta **5173** — era 8080, mudado por colidir com a
+  porta de debug remoto do CEF da Steam em muitas instalações).
 - `.env` não é mais versionado (`.gitignore`); use `.env.example` como referência.
 
 ## O back-end (contrato que o front tem que seguir)

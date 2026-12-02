@@ -228,7 +228,7 @@ export function AppSidebar() {
               variant="outline"
               size="sm"
               onClick={() => navigate("/auth")}
-              className="gap-2 border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="gap-2 bg-sidebar border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <LogIn className="h-4 w-4" />
               Entrar

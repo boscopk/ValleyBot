@@ -92,7 +92,7 @@ Docs interativas: http://localhost:5000/docs · referência completa em
 cd frontend
 npm install
 cp .env.example .env        # e preencha (URL do back, chaves do Supabase)
-npm run dev                 # http://localhost:8080
+npm run dev                 # http://localhost:5173
 ```
 
 Detalhes em [`frontend/README.md`](frontend/README.md).

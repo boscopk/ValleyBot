@@ -16,7 +16,7 @@ ChatGPT, com login e histórico). Parte do [monorepo](../README.md); o back-end
 
 ```sh
 npm install
-npm run dev      # http://localhost:8080
+npm run dev      # http://localhost:5173
 ```
 
 Outros scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`.
