@@ -19,6 +19,13 @@ def _list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+_DEFAULT_EMBEDDING_MODEL = {
+    "pinecone": "llama-text-embed-v2",
+    "gemini": "gemini-embedding-001",
+    "local": "paraphrase-multilingual-MiniLM-L12-v2",
+}
+
+
 class Settings:
     # --- App ---
     DEBUG: bool = _bool("DEBUG", False)
@@ -38,13 +45,20 @@ class Settings:
     LLM_FALLBACK_PROVIDER: str = os.getenv("LLM_FALLBACK_PROVIDER", "groq").strip().lower()
 
     # --- RAG ---
-    # Modelo multilíngue (bem melhor em PT que o all-MiniLM-L6-v2). Mesma dimensão
-    # 384, então o índice Pinecone continua compatível — mas exige rebuild da base
-    # (`python -m backend.ingest`): vetores gerados por modelos diferentes não são
-    # comparáveis entre si.
-    EMBEDDING_MODEL: str = os.getenv(
-        "EMBEDDING_MODEL", "paraphrase-multilingual-MiniLM-L12-v2"
-    ).strip()
+    # pinecone (padrão): modelo hospedado pelo Pinecone, processo leve, 5M
+    # tokens/mês grátis. gemini: API, processo leve, free tier de 1.000/dia.
+    # local: sentence-transformers/PyTorch no processo (~700MB de RAM), exige
+    # requirements-local.txt. Ver backend/rag/embeddings.py. Cada provedor/modelo
+    # precisa do seu próprio índice no Pinecone: vetores de modelos diferentes
+    # não são comparáveis entre si.
+    EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "pinecone").strip().lower()
+    EMBEDDING_MODEL: str = (
+        os.getenv("EMBEDDING_MODEL", "").strip()
+        or _DEFAULT_EMBEDDING_MODEL.get(EMBEDDING_PROVIDER, "llama-text-embed-v2")
+    )
+    # Vale pra pinecone e gemini (local usa a dimensão nativa do modelo, 384).
+    # 768 é um bom meio-termo de qualidade x espaço/busca no índice.
+    EMBEDDING_DIMENSIONS: int = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
     RAG_TOP_K: int = int(os.getenv("RAG_TOP_K", "5"))
 
     # --- Ingestão (backend.ingest) ---

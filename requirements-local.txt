@@ -1,0 +1,6 @@
+# Opcional: embedding local (EMBEDDING_PROVIDER=local), PyTorch no próprio processo.
+# Fora do requirements.txt de propósito: ocupa ~650MB de RAM em runtime, o que não
+# cabe em hospedagem grátis. Instale junto com o requirements.txt:
+#   pip install -r requirements.txt -r requirements-local.txt
+sentence-transformers>=2.7
+sentencepiece>=0.2

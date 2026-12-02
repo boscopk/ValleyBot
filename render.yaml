@@ -39,7 +39,9 @@ services:
       - key: PINECONE_ENVIRONMENT
         value: us-east-1
       - key: PINECONE_INDEX_NAME
-        value: valleybot-index
+        value: valleybot-llama
+      - key: EMBEDDING_PROVIDER
+        value: pinecone
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_KEY

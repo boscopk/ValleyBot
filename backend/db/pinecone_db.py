@@ -42,6 +42,26 @@ def ensure_index_exists(dimension: int = 384):
     return get_index()
 
 
+def delete_index() -> bool:
+    """Apaga o índice inteiro (estrutura + vetores), não só os vetores.
+
+    Precisa disso (em vez de só wipe_index) quando a dimensão do embedding muda
+    — um índice existente não aceita vetor de dimensão diferente da que foi
+    criado; ensure_index_exists só cria se não existir, então pra migrar de
+    verdade é preciso apagar o índice velho primeiro.
+    """
+    try:
+        pc = _client()
+        if settings.PINECONE_INDEX_NAME in pc.list_indexes().names():
+            pc.delete_index(settings.PINECONE_INDEX_NAME)
+            get_index.cache_clear()
+            print(f"[pinecone] índice '{settings.PINECONE_INDEX_NAME}' apagado.")
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"[pinecone] delete_index: {e}")
+        return False
+
+
 def wipe_index(namespace: Optional[str] = None) -> bool:
     """Apaga TODOS os vetores (do namespace dado, ou de todos). Usado no rebuild limpo."""
     try:

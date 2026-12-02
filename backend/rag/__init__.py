@@ -1,4 +1,4 @@
-"""Camada de RAG: embeddings locais + recuperação no vetor DB."""
+"""Camada de RAG: embeddings (API do Gemini) + recuperação no vetor DB."""
 from backend.rag.embeddings import embed, embed_batch
 from backend.rag.retrieval import retrieve
 

@@ -24,3 +24,6 @@ dev = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# `pytest` puro (como no CI) não põe a raiz no sys.path; sem isso o conftest
+# não acha o pacote `backend`. Localmente `python -m pytest` mascarava o erro.
+pythonpath = ["."]

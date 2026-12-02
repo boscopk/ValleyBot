@@ -11,9 +11,7 @@ python-jose[cryptography]>=3.3   # verificação do JWT do Supabase
 supabase>=2.4
 pinecone>=5.0
 
-# --- RAG (embeddings locais) ---
-sentence-transformers>=2.7
-sentencepiece>=0.2
+# --- RAG / ingestão (embedding vem da API do Gemini, via google-genai abaixo) ---
 nltk>=3.8
 beautifulsoup4>=4.12
 requests>=2.31
