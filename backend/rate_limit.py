@@ -2,6 +2,13 @@
 
 Suficiente para 1 instância e para conter abuso de visitante no /chat/send.
 Se o backend escalar para várias instâncias, trocar por um limitador com Redis.
+
+IP do visitante: atrás do proxy do Render, `request.client.host` é o IP do
+proxy, igual pra todo mundo. `client_ip()` lê o header configurado em
+CLIENT_IP_HEADER. Cuidado com o lado do X-Forwarded-For: o proxy só ACRESCENTA
+ao header que o visitante mandou, então a ponta esquerda é forjável. Por isso
+o padrão pega a entrada a N posições da direita (XFF_TRUSTED_HOPS), que é a
+que o proxy escreveu.
 """
 from __future__ import annotations
 
@@ -10,6 +17,7 @@ import time
 
 from fastapi import HTTPException, Request, status
 
+from backend import telemetry
 from backend.config import settings
 
 
@@ -55,15 +63,44 @@ donation_limiter = SlidingWindowLimiter(
 )
 
 
+def client_ip(request: Request) -> str:
+    """IP do visitante, conforme CLIENT_IP_HEADER (vazio = conexão direta)."""
+    header = settings.CLIENT_IP_HEADER
+    peer = request.client.host if request.client else "unknown"
+    if not header:
+        return peer
+
+    raw = request.headers.get(header, "")
+    if header == "x-forwarded-for":
+        hops = [h.strip() for h in raw.split(",") if h.strip()]
+        n = settings.XFF_TRUSTED_HOPS
+        if len(hops) >= n >= 1:
+            return hops[-n]
+        return peer
+
+    value = raw.split(",")[0].strip()
+    return value or peer
+
+
 def enforce_guest_chat_limit(request: Request) -> None:
-    client = request.client.host if request.client else "unknown"
-    guest_chat_limiter.check(f"guest_chat:{client}")
+    try:
+        guest_chat_limiter.check(f"guest_chat:{client_ip(request)}")
+    except HTTPException:
+        telemetry.record_rate_limited("guest_chat", is_guest=True)
+        raise
 
 
 def enforce_auth_chat_limit(user_id: str) -> None:
-    auth_chat_limiter.check(f"auth_chat:{user_id}")
+    try:
+        auth_chat_limiter.check(f"auth_chat:{user_id}")
+    except HTTPException:
+        telemetry.record_rate_limited("auth_chat", is_guest=False, user_id=user_id)
+        raise
 
 
 def enforce_donation_limit(request: Request) -> None:
-    client = request.client.host if request.client else "unknown"
-    donation_limiter.check(f"donation:{client}")
+    try:
+        donation_limiter.check(f"donation:{client_ip(request)}")
+    except HTTPException:
+        telemetry.record_rate_limited("donation", is_guest=True)
+        raise

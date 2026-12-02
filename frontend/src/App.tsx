@@ -26,6 +26,7 @@ const Index = lazy(() => import("./pages/Index"));
 const Profile = lazy(() => import("./pages/Profile"));
 const AdminFeedback = lazy(() => import("./pages/AdminFeedback"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AdminMetrics = lazy(() => import("./pages/AdminMetrics"));
 const Auth = lazy(() => import("./pages/Auth"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -180,7 +181,10 @@ const AppLayout = () => {
             position:fixed por dentro do componente Sidebar; isto aqui é só o
             "espaçador" em fluxo normal logo depois dele). */}
         <SidebarResizeHandle wrapperRef={wrapperRef} startResize={startResize} />
-        <div className="flex-1 flex flex-col min-h-0">
+        {/* min-w-0: sem isso o item flex não encolhe abaixo da largura do
+            conteúdo, e o gráfico do Recharts (ResponsiveContainer mede o pai)
+            alargava a página inteira com barra de rolagem horizontal. */}
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
           {/* ChatProvider mora aqui, acima do <Outlet> E do AppHeader (que
               também lê `messages` dele pra saber se mostra o título), de
               propósito: "/" e "/chat/:chatId" são <Route>s diferentes, então
@@ -237,6 +241,14 @@ const App = () => (
                   element={
                     <ProtectedRoute adminOnly>
                       <AdminDashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/metricas"
+                  element={
+                    <ProtectedRoute adminOnly>
+                      <AdminMetrics />
                     </ProtectedRoute>
                   }
                 />

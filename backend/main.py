@@ -1,4 +1,4 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.admin.routes import router as admin_router
@@ -54,6 +54,24 @@ app.include_router(api_v1)
 @app.get("/", response_model=RootResponse, tags=["infra"], summary="Ping da API")
 async def root():
     return {"message": "ValleyBot API está funcionando!", "version": app.version, "docs": "/docs"}
+
+
+@app.get("/debug/ip", include_in_schema=False)
+async def debug_ip(request: Request):
+    """Diagnóstico TEMPORÁRIO do IP atrás do proxy do Render.
+
+    Devolve pra quem chama só os headers de IP da própria requisição (nada de
+    outros usuários). Serve pra escolher CLIENT_IP_HEADER; remover depois.
+    """
+    from backend.rate_limit import client_ip
+
+    names = ("x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip", "forwarded")
+    return {
+        "peer": request.client.host if request.client else None,
+        "headers": {n: request.headers.get(n) for n in names},
+        "resolved": client_ip(request),
+        "config": {"CLIENT_IP_HEADER": settings.CLIENT_IP_HEADER, "XFF_TRUSTED_HOPS": settings.XFF_TRUSTED_HOPS},
+    }
 
 
 @app.get("/health", response_model=HealthResponse, tags=["infra"], summary="Health check")

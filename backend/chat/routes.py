@@ -1,7 +1,9 @@
+import time
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
 
+from backend import telemetry
 from backend.auth.security import (
     get_current_active_user,
     get_current_active_user_optional,
@@ -40,6 +42,21 @@ _GUEST_429 = {
 _CHAT_403 = {status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}}
 
 
+async def _answer(message: str, history, *, is_guest: bool, user_id: Optional[str]) -> str:
+    """generate_response + evento de uso pro painel admin."""
+    ev = telemetry.begin()
+    started = time.perf_counter()
+    answer = await generate_response(message, history=history)
+    telemetry.record_chat(
+        ev,
+        question=message,
+        is_guest=is_guest,
+        user_id=user_id,
+        latency_ms=int((time.perf_counter() - started) * 1000),
+    )
+    return answer
+
+
 async def _assert_owns_chat(user_id: str, chat_id: str) -> None:
     chats = await get_user_chats(user_id)
     if not any(c["id"] == chat_id for c in chats):
@@ -73,7 +90,7 @@ async def send_message(
     if not current_user:
         enforce_guest_chat_limit(request)
         guest_history = [t.model_dump() for t in payload.history] if payload.history else None
-        assistant_response = await generate_response(message, history=guest_history)
+        assistant_response = await _answer(message, guest_history, is_guest=True, user_id=None)
         return {"response": assistant_response, "chat_id": None, "guest": True}
 
     # 2) Usuário autenticado → rate limit por usuário (conta é grátis e trivial
@@ -94,7 +111,7 @@ async def send_message(
         db_history = [{"role": m["role"], "content": m["content"]} for m in prior]
         await update_chat(chat_id=chat_id, last_message=message)
 
-    assistant_response = await generate_response(message, history=db_history)
+    assistant_response = await _answer(message, db_history, is_guest=False, user_id=user_id)
 
     if is_new_chat:
         # Só agora (depois da resposta) dá pra resumir a troca inteira num

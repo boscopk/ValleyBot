@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from backend.config import settings
+from backend import telemetry
 from backend.llm.base import LLMError, LLMProvider
 
 _PROVIDERS = {"gemini", "openai", "anthropic", "groq"}
@@ -50,10 +51,14 @@ class _FallbackLLM(LLMProvider):
 
     async def complete(self, **kwargs) -> str:
         try:
-            return await self._primary.complete(**kwargs)
+            answer = await self._primary.complete(**kwargs)
+            telemetry.set_llm_used(self._primary.name, False)
+            return answer
         except Exception as e:  # noqa: BLE001 — qualquer falha do primário tenta o fallback
             print(f"[llm] {self._primary.name} falhou ({e}); tentando fallback {self._fallback.name}.")
-            return await self._fallback.complete(**kwargs)
+            answer = await self._fallback.complete(**kwargs)
+            telemetry.set_llm_used(self._fallback.name, True)
+            return answer
 
 
 @lru_cache

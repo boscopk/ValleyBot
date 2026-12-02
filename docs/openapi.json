@@ -818,6 +818,210 @@
         }
       }
     },
+    "/api/v1/admin/metrics/usage": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Uso por dia: perguntas (visitante/logado), novos usuários e doações pagas",
+        "operationId": "usage_metrics_api_v1_admin_metrics_usage_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 180,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageMetrics"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não é administrador"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/metrics/ai": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saúde da IA: provedor, fallback, erros, latência, rate limit",
+        "operationId": "ai_metrics_api_v1_admin_metrics_ai_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIHealthMetrics"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não é administrador"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/metrics/donations": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Doações: Pix gerados vs pagos, ticket médio, por mês",
+        "operationId": "donation_metrics_api_v1_admin_metrics_donations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationMetrics"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não é administrador"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/metrics/gaps": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Lacunas da base: perguntas em que a busca não achou nada relevante",
+        "operationId": "knowledge_gaps_api_v1_admin_metrics_gaps_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 180,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KnowledgeGap"
+                  },
+                  "title": "Response Knowledge Gaps Api V1 Admin Metrics Gaps Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não é administrador"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/donations/pix": {
       "post": {
         "tags": [
@@ -1026,6 +1230,94 @@
   },
   "components": {
     "schemas": {
+      "AIHealthMetrics": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "total_questions": {
+            "type": "integer",
+            "title": "Total Questions"
+          },
+          "by_provider": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Provider",
+            "description": "Quem respondeu de fato, ex. {groq: 120, gemini: 3}"
+          },
+          "fallback_count": {
+            "type": "integer",
+            "title": "Fallback Count"
+          },
+          "fallback_rate": {
+            "type": "number",
+            "title": "Fallback Rate"
+          },
+          "error_count": {
+            "type": "integer",
+            "title": "Error Count"
+          },
+          "error_rate": {
+            "type": "number",
+            "title": "Error Rate"
+          },
+          "latency_avg_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Avg Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "low_context_count": {
+            "type": "integer",
+            "title": "Low Context Count"
+          },
+          "low_context_rate": {
+            "type": "number",
+            "title": "Low Context Rate"
+          },
+          "rate_limited": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Rate Limited",
+            "description": "Bloqueios por escopo: guest_chat, auth_chat, donation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "total_questions",
+          "by_provider",
+          "fallback_count",
+          "fallback_rate",
+          "error_count",
+          "error_rate",
+          "low_context_count",
+          "low_context_rate",
+          "rate_limited"
+        ],
+        "title": "AIHealthMetrics"
+      },
       "AvatarResponse": {
         "properties": {
           "avatar_url": {
@@ -1332,6 +1624,88 @@
         "title": "Donation",
         "description": "Linha da tabela `donations` (listagem do admin)."
       },
+      "DonationMetrics": {
+        "properties": {
+          "generated": {
+            "type": "integer",
+            "title": "Generated"
+          },
+          "paid": {
+            "type": "integer",
+            "title": "Paid"
+          },
+          "conversion_rate": {
+            "type": "number",
+            "title": "Conversion Rate"
+          },
+          "paid_amount": {
+            "type": "number",
+            "title": "Paid Amount"
+          },
+          "avg_ticket": {
+            "type": "number",
+            "title": "Avg Ticket"
+          },
+          "guest_paid": {
+            "type": "integer",
+            "title": "Guest Paid"
+          },
+          "user_paid": {
+            "type": "integer",
+            "title": "User Paid"
+          },
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Status"
+          },
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/DonationMonth"
+            },
+            "type": "array",
+            "title": "By Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated",
+          "paid",
+          "conversion_rate",
+          "paid_amount",
+          "avg_ticket",
+          "guest_paid",
+          "user_paid",
+          "by_status",
+          "by_month"
+        ],
+        "title": "DonationMetrics"
+      },
+      "DonationMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "paid": {
+            "type": "integer",
+            "title": "Paid"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "paid",
+          "amount"
+        ],
+        "title": "DonationMonth"
+      },
       "DonationPixRequest": {
         "properties": {
           "amount": {
@@ -1582,6 +1956,57 @@
         ],
         "title": "HealthResponse"
       },
+      "KnowledgeGap": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "rag_top_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Top Score"
+          },
+          "rag_top_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Top Title"
+          },
+          "is_guest": {
+            "type": "boolean",
+            "title": "Is Guest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "is_guest"
+        ],
+        "title": "KnowledgeGap"
+      },
       "MeResponse": {
         "properties": {
           "id": {
@@ -1767,6 +2192,103 @@
         },
         "type": "object",
         "title": "SystemStats"
+      },
+      "UsageDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "Dia (horário de Brasília), YYYY-MM-DD"
+          },
+          "guest_questions": {
+            "type": "integer",
+            "title": "Guest Questions"
+          },
+          "user_questions": {
+            "type": "integer",
+            "title": "User Questions"
+          },
+          "new_users": {
+            "type": "integer",
+            "title": "New Users"
+          },
+          "donations_paid": {
+            "type": "integer",
+            "title": "Donations Paid"
+          },
+          "donations_amount": {
+            "type": "number",
+            "title": "Donations Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "guest_questions",
+          "user_questions",
+          "new_users",
+          "donations_paid",
+          "donations_amount"
+        ],
+        "title": "UsageDay"
+      },
+      "UsageMetrics": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "series",
+          "totals"
+        ],
+        "title": "UsageMetrics"
+      },
+      "UsageTotals": {
+        "properties": {
+          "guest_questions": {
+            "type": "integer",
+            "title": "Guest Questions"
+          },
+          "user_questions": {
+            "type": "integer",
+            "title": "User Questions"
+          },
+          "new_users": {
+            "type": "integer",
+            "title": "New Users"
+          },
+          "donations_paid": {
+            "type": "integer",
+            "title": "Donations Paid"
+          },
+          "donations_amount": {
+            "type": "number",
+            "title": "Donations Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "guest_questions",
+          "user_questions",
+          "new_users",
+          "donations_paid",
+          "donations_amount"
+        ],
+        "title": "UsageTotals"
       },
       "UserProfile": {
         "properties": {

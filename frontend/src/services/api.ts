@@ -123,6 +123,60 @@ export interface Donation {
   updated_at?: string | null;
 }
 
+/** GET /api/v1/admin/metrics/usage — um ponto por dia (horário de Brasília). */
+export interface UsageDay {
+  date: string;
+  guest_questions: number;
+  user_questions: number;
+  new_users: number;
+  donations_paid: number;
+  donations_amount: number;
+}
+
+export interface UsageMetrics {
+  days: number;
+  series: UsageDay[];
+  totals: Omit<UsageDay, 'date'>;
+}
+
+/** GET /api/v1/admin/metrics/ai */
+export interface AIHealthMetrics {
+  days: number;
+  total_questions: number;
+  by_provider: Record<string, number>;
+  fallback_count: number;
+  fallback_rate: number;
+  error_count: number;
+  error_rate: number;
+  latency_avg_ms: number | null;
+  latency_p95_ms: number | null;
+  low_context_count: number;
+  low_context_rate: number;
+  rate_limited: Record<string, number>;
+}
+
+/** GET /api/v1/admin/metrics/donations */
+export interface DonationMetrics {
+  generated: number;
+  paid: number;
+  conversion_rate: number;
+  paid_amount: number;
+  avg_ticket: number;
+  guest_paid: number;
+  user_paid: number;
+  by_status: Record<string, number>;
+  by_month: Array<{ month: string; paid: number; amount: number }>;
+}
+
+/** GET /api/v1/admin/metrics/gaps — perguntas sem trecho relevante na base. */
+export interface KnowledgeGap {
+  created_at: string | null;
+  question: string;
+  rag_top_score: number | null;
+  rag_top_title: string | null;
+  is_guest: boolean;
+}
+
 /** Retorno de GET /api/v1/admin/users — mais rico que o `User` de /auth/me. */
 export interface AdminUserProfile {
   id: string;
@@ -340,6 +394,22 @@ class ApiService {
 
   getAdminDonations(limit = 100): Promise<Donation[]> {
     return this.request<Donation[]>(`/admin/donations?limit=${limit}`);
+  }
+
+  getAdminUsageMetrics(days: number): Promise<UsageMetrics> {
+    return this.request<UsageMetrics>(`/admin/metrics/usage?days=${days}`);
+  }
+
+  getAdminAIMetrics(days: number): Promise<AIHealthMetrics> {
+    return this.request<AIHealthMetrics>(`/admin/metrics/ai?days=${days}`);
+  }
+
+  getAdminDonationMetrics(): Promise<DonationMetrics> {
+    return this.request<DonationMetrics>('/admin/metrics/donations');
+  }
+
+  getAdminKnowledgeGaps(days: number, limit = 50): Promise<KnowledgeGap[]> {
+    return this.request<KnowledgeGap[]>(`/admin/metrics/gaps?days=${days}&limit=${limit}`);
   }
 
   getAdminFeedback(status?: string): Promise<Feedback[]> {

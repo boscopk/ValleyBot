@@ -60,6 +60,11 @@ class Settings:
     # 768 é um bom meio-termo de qualidade x espaço/busca no índice.
     EMBEDDING_DIMENSIONS: int = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
     RAG_TOP_K: int = int(os.getenv("RAG_TOP_K", "5"))
+    # Abaixo desse score (melhor trecho), a pergunta conta como "lacuna da base"
+    # no painel admin. Calibrado pro llama-text-embed-v2: acertos ficam ~0.40+.
+    RAG_GAP_SCORE: float = float(os.getenv("RAG_GAP_SCORE", "0.38"))
+    # Grava eventos de uso (tabela usage_events) pro painel admin.
+    USAGE_EVENTS_ENABLED: bool = _bool("USAGE_EVENTS_ENABLED", True)
 
     # --- Ingestão (backend.ingest) ---
     INGEST_CHUNK_WORDS: int = int(os.getenv("INGEST_CHUNK_WORDS", "220"))
@@ -87,6 +92,13 @@ class Settings:
     # de criar) tinha zero limite em /chat/send — fácil de abusar pra estourar
     # custo/cota das chaves de LLM. Chave aqui é o user_id (do JWT), não o IP.
     AUTH_RATE_LIMIT: str = os.getenv("AUTH_RATE_LIMIT", "60/hour")
+    # De onde vem o IP do visitante (rate limit por IP). Vazio = IP da conexão,
+    # que atrás de proxy (Render) é o do proxy e junta todo mundo num limite só.
+    # "x-forwarded-for" usa a entrada a XFF_TRUSTED_HOPS posições da direita
+    # (a ponta esquerda é forjável). Outro nome = valor do header, ex.
+    # "cf-connecting-ip" (só é seguro se o proxy sobrescrever esse header).
+    CLIENT_IP_HEADER: str = os.getenv("CLIENT_IP_HEADER", "").strip().lower()
+    XFF_TRUSTED_HOPS: int = int(os.getenv("XFF_TRUSTED_HOPS", "1"))
     # Criação de cobrança Pix, por IP (cada uma chama a API do Mercado Pago).
     DONATION_RATE_LIMIT: str = os.getenv("DONATION_RATE_LIMIT", "10/hour")
 

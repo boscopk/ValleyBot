@@ -220,6 +220,70 @@ class DonationStatusResponse(BaseModel):
 # --------------------------------------------------------------------------- #
 # Admin / infra
 # --------------------------------------------------------------------------- #
+class UsageDay(BaseModel):
+    date: str = Field(..., description="Dia (horário de Brasília), YYYY-MM-DD")
+    guest_questions: int
+    user_questions: int
+    new_users: int
+    donations_paid: int
+    donations_amount: float
+
+
+class UsageTotals(BaseModel):
+    guest_questions: int
+    user_questions: int
+    new_users: int
+    donations_paid: int
+    donations_amount: float
+
+
+class UsageMetrics(BaseModel):
+    days: int
+    series: list[UsageDay]
+    totals: UsageTotals
+
+
+class AIHealthMetrics(BaseModel):
+    days: int
+    total_questions: int
+    by_provider: dict[str, int] = Field(..., description="Quem respondeu de fato, ex. {groq: 120, gemini: 3}")
+    fallback_count: int
+    fallback_rate: float
+    error_count: int
+    error_rate: float
+    latency_avg_ms: Optional[int] = None
+    latency_p95_ms: Optional[int] = None
+    low_context_count: int
+    low_context_rate: float
+    rate_limited: dict[str, int] = Field(..., description="Bloqueios por escopo: guest_chat, auth_chat, donation")
+
+
+class DonationMonth(BaseModel):
+    month: str
+    paid: int
+    amount: float
+
+
+class DonationMetrics(BaseModel):
+    generated: int
+    paid: int
+    conversion_rate: float
+    paid_amount: float
+    avg_ticket: float
+    guest_paid: int
+    user_paid: int
+    by_status: dict[str, int]
+    by_month: list[DonationMonth]
+
+
+class KnowledgeGap(BaseModel):
+    created_at: Optional[str] = None
+    question: str
+    rag_top_score: Optional[float] = None
+    rag_top_title: Optional[str] = None
+    is_guest: bool
+
+
 class SystemStats(BaseModel):
     total_users: int = 0
     total_chats: int = 0
