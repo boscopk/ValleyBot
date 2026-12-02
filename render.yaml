@@ -50,6 +50,11 @@ services:
         sync: false
       - key: SUPABASE_JWT_SECRET
         sync: false
+      # IP do visitante pro rate limit. O Render fica atrás do Cloudflare, que
+      # preenche CF-Connecting-IP e recusa (erro 1000) requisição que tenta
+      # forjá-lo. O X-Forwarded-For NÃO serve: a ponta esquerda vem do cliente.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
       - key: GUEST_RATE_LIMIT
         value: 20/hour
       - key: AUTH_RATE_LIMIT

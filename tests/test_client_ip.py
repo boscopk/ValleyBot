@@ -71,3 +71,20 @@ def test_distinct_visitors_get_distinct_limits(cfg, client, auth_as, mock_llm, m
     assert send("200.0.0.2").status_code == 200
     assert send("200.0.0.1").status_code == 429
     guest_chat_limiter._hits.clear()
+
+
+def test_cf_header_ignores_spoofed_xff(cfg):
+    """Cenário medido em produção: o visitante forja o XFF, o Cloudflare não deixa forjar o CF-Connecting-IP."""
+    cfg("cf-connecting-ip")
+    req = _req(
+        {"x-forwarded-for": "6.6.6.6,177.105.75.24, 172.71.146.175, 10.198.176.22",
+         "cf-connecting-ip": "177.105.75.24"},
+        peer="6.6.6.6",  # o uvicorn do Render já resolve o peer pela ponta forjável
+    )
+    assert client_ip(req) == "177.105.75.24"
+
+
+def test_render_chain_with_three_hops(cfg):
+    cfg("x-forwarded-for", 3)
+    xff = "6.6.6.6,177.105.75.24, 172.71.146.175, 10.198.176.22"
+    assert client_ip(_req({"x-forwarded-for": xff})) == "177.105.75.24"

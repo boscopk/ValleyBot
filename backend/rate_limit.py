@@ -3,12 +3,14 @@
 Suficiente para 1 instância e para conter abuso de visitante no /chat/send.
 Se o backend escalar para várias instâncias, trocar por um limitador com Redis.
 
-IP do visitante: atrás do proxy do Render, `request.client.host` é o IP do
-proxy, igual pra todo mundo. `client_ip()` lê o header configurado em
-CLIENT_IP_HEADER. Cuidado com o lado do X-Forwarded-For: o proxy só ACRESCENTA
-ao header que o visitante mandou, então a ponta esquerda é forjável. Por isso
-o padrão pega a entrada a N posições da direita (XFF_TRUSTED_HOPS), que é a
-que o proxy escreveu.
+IP do visitante: `client_ip()` lê o header configurado em CLIENT_IP_HEADER.
+Medido em produção (Render atrás do Cloudflare, dez/2026): o uvicorn do Render
+já resolve `request.client.host` pela ponta ESQUERDA do X-Forwarded-For, que o
+visitante controla — mandar "X-Forwarded-For: 6.6.6.6" furava o limite. O
+CF-Connecting-IP é preenchido pelo Cloudflare e ele recusa requisição que tenta
+forjá-lo, então produção usa CLIENT_IP_HEADER=cf-connecting-ip. A opção
+"x-forwarded-for" (com XFF_TRUSTED_HOPS contado pela direita) fica pra outros
+ambientes; no Render a cadeia é "cliente, cloudflare, proxy interno" (hops=3).
 """
 from __future__ import annotations
 
