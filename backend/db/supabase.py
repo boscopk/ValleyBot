@@ -4,9 +4,18 @@ Autenticação (signup/login/OAuth) é responsabilidade do Supabase Auth no fron
 aqui a gente só lê/escreve dados de aplicação, com a `id` do usuário já verificada.
 
 O cliente é preguiçoso: `import` deste módulo não falha se faltar env (bom p/ testes/CLI).
+
+Toda função aqui é `async def`, mas o client `supabase-py` em si é **síncrono**
+(cada `.execute()` é uma chamada de rede bloqueante). Sem isso, um `await` nessas
+funções não cede o controle pra ninguém — ele trava o event loop inteiro durante
+a chamada de rede, igual travava o `embed()` antes de ir pra thread (ver
+`backend/rag/retrieval.py`). Por isso cada função roda seu bloco de chamadas via
+`asyncio.to_thread`, deixando o processo livre pra atender outras requisições
+enquanto espera a rede.
 """
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, Optional
@@ -44,9 +53,12 @@ def _now() -> str:
 # Perfil (public.profiles — 1:1 com auth.users)
 # --------------------------------------------------------------------------- #
 async def get_profile(user_id: str) -> Optional[dict]:
-    try:
+    def _do():
         res = get_supabase().table("profiles").select("*").eq("id", user_id).limit(1).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_profile: {e}")
         return None
@@ -57,41 +69,54 @@ async def ensure_profile(user_id: str, email: Optional[str] = None) -> Optional[
     existing = await get_profile(user_id)
     if existing:
         return existing
-    try:
-        row = {
-            "id": user_id,
-            "email": email,
-            "username": (email.split("@")[0] if email else f"fazendeiro_{user_id[:8]}"),
-            "is_admin": False,
-            "created_at": _now(),
-            "updated_at": _now(),
-        }
+
+    row = {
+        "id": user_id,
+        "email": email,
+        "username": (email.split("@")[0] if email else f"fazendeiro_{user_id[:8]}"),
+        "is_admin": False,
+        "created_at": _now(),
+        "updated_at": _now(),
+    }
+
+    def _do():
         res = get_supabase().table("profiles").insert(row).execute()
         return res.data[0] if res.data else row
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] ensure_profile: {e}")
         return None
 
 
 async def update_profile(user_id: str, data: dict) -> Optional[dict]:
-    try:
-        payload = {k: v for k, v in data.items() if v is not None}
-        payload["updated_at"] = _now()
+    payload = {k: v for k, v in data.items() if v is not None}
+    payload["updated_at"] = _now()
+
+    def _do():
         res = get_supabase().table("profiles").update(payload).eq("id", user_id).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] update_profile: {e}")
         return None
 
 
 async def upload_user_avatar(user_id: str, file: UploadFile) -> Optional[str]:
-    try:
-        content = await file.read()
-        ext = (file.filename or "png").rsplit(".", 1)[-1]
-        path = f"{user_id}.{ext}"
+    content = await file.read()
+    ext = (file.filename or "png").rsplit(".", 1)[-1]
+    path = f"{user_id}.{ext}"
+
+    def _do():
         storage = get_supabase().storage.from_("avatars")
         storage.upload(path, content, {"upsert": "true", "content-type": file.content_type})
         return storage.get_public_url(path)
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] upload_user_avatar: {e}")
         return None
@@ -101,71 +126,90 @@ async def upload_user_avatar(user_id: str, file: UploadFile) -> Optional[str]:
 # Chats e mensagens
 # --------------------------------------------------------------------------- #
 async def create_chat(user_id, title, season, day, last_message):
-    try:
+    def _do():
         res = get_supabase().table("chat_history").insert({
             "user_id": user_id, "title": title, "season": season,
             "day": day, "last_message": last_message,
         }).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] create_chat: {e}")
         return None
 
 
 async def get_user_chats(user_id):
-    try:
+    def _do():
         res = (
             get_supabase().table("chat_history").select("*")
             .eq("user_id", user_id).order("updated_at", desc=True).execute()
         )
         return res.data
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_user_chats: {e}")
         return []
 
 
 async def update_chat(chat_id, title=None, last_message=None):
-    try:
-        payload: dict[str, Any] = {"updated_at": _now()}
-        if title:
-            payload["title"] = title
-        if last_message:
-            payload["last_message"] = last_message
+    payload: dict[str, Any] = {"updated_at": _now()}
+    if title:
+        payload["title"] = title
+    if last_message:
+        payload["last_message"] = last_message
+
+    def _do():
         res = get_supabase().table("chat_history").update(payload).eq("id", chat_id).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] update_chat: {e}")
         return None
 
 
 async def delete_chat(chat_id):
-    try:
+    def _do():
         get_supabase().table("messages").delete().eq("chat_id", chat_id).execute()
         get_supabase().table("chat_history").delete().eq("id", chat_id).execute()
         return True
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] delete_chat: {e}")
         return False
 
 
 async def create_message(chat_id, user_id, role, content):
-    try:
+    def _do():
         res = get_supabase().table("messages").insert({
             "chat_id": chat_id, "user_id": user_id, "role": role, "content": content,
         }).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] create_message: {e}")
         return None
 
 
 async def get_chat_messages(chat_id):
-    try:
+    def _do():
         res = (
             get_supabase().table("messages").select("*")
             .eq("chat_id", chat_id).order("timestamp", desc=False).execute()
         )
         return res.data
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_chat_messages: {e}")
         return []
@@ -175,18 +219,21 @@ async def get_chat_messages(chat_id):
 # Logs, estatísticas, feedback, doações
 # --------------------------------------------------------------------------- #
 async def create_user_log(user_id, action, details=None):
-    try:
+    def _do():
         res = get_supabase().table("user_logs").insert({
             "user_id": user_id, "action": action, "details": details,
         }).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] create_user_log: {e}")
         return None
 
 
 async def update_user_stats(user_id, increment_messages=0, increment_sessions=0, topic=None):
-    try:
+    def _do():
         sb = get_supabase()
         res = sb.table("user_stats").select("*").eq("user_id", user_id).execute()
         if res.data:
@@ -210,30 +257,39 @@ async def update_user_stats(user_id, increment_messages=0, increment_sessions=0,
                 "last_active": _now(),
             }).execute()
         return out.data[0] if out.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] update_user_stats: {e}")
         return None
 
 
 async def create_user_feedback(user_id: str, type: str, title: str, content: str):
-    try:
+    def _do():
         res = get_supabase().table("feedback").insert({
             "user_id": user_id, "type": type, "title": title,
             "content": content, "status": "pending",
         }).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] create_user_feedback: {e}")
         return None
 
 
 async def create_user_donation(user_id: str, type_id: str, amount: float, payment_method: str):
-    try:
+    def _do():
         res = get_supabase().table("donations").insert({
             "user_id": user_id, "type_id": type_id, "amount": amount,
             "currency": "BRL", "status": "pending", "payment_method": payment_method,
         }).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] create_user_donation: {e}")
         return None
@@ -243,60 +299,77 @@ async def create_user_donation(user_id: str, type_id: str, amount: float, paymen
 # Admin
 # --------------------------------------------------------------------------- #
 async def get_all_users(skip: int = 0, limit: int = 100):
-    try:
+    def _do():
         res = (
             get_supabase().table("profiles").select("*")
             .range(skip, skip + max(limit - 1, 0)).execute()
         )
         return res.data
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_all_users: {e}")
         return []
 
 
 async def get_all_donations(skip: int = 0, limit: int = 100):
-    try:
+    def _do():
         res = (
             get_supabase().table("donations").select("*")
             .range(skip, skip + max(limit - 1, 0)).execute()
         )
         return res.data
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_all_donations: {e}")
         return []
 
 
 async def get_all_feedback(status: Optional[str] = None, skip: int = 0, limit: int = 100):
-    try:
+    def _do():
         q = get_supabase().table("feedback").select("*")
         if status:
             q = q.eq("status", status)
         return q.range(skip, skip + max(limit - 1, 0)).execute().data
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_all_feedback: {e}")
         return []
 
 
 async def update_feedback_status(feedback_id: str, status: str):
-    try:
+    def _do():
         res = get_supabase().table("feedback").update({"status": status}).eq("id", feedback_id).execute()
         return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] update_feedback_status: {e}")
         return None
 
 
 async def get_system_stats():
-    try:
+    def _do():
         sb = get_supabase()
+
         def _count(table: str) -> int:
             r = sb.table(table).select("id", count="exact").limit(1).execute()
             return r.count or 0
+
         return {
             "total_users": _count("profiles"),
             "total_chats": _count("chat_history"),
             "total_messages": _count("messages"),
         }
+
+    try:
+        return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_system_stats: {e}")
         return {}

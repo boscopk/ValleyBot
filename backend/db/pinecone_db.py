@@ -5,6 +5,7 @@ Embeddings ficam em `backend.rag.embeddings`, não aqui.
 """
 from __future__ import annotations
 
+import asyncio
 from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
@@ -79,9 +80,16 @@ def store_stardew_valley_chunk(
 
 
 async def query_stardew_valley_content(query_embedding: List[float], top_k: int = 5):
-    """Consulta o índice com um embedding já gerado. Devolve o objeto de resposta do Pinecone."""
+    """Consulta o índice com um embedding já gerado. Devolve o objeto de resposta do Pinecone.
+
+    O client do Pinecone é síncrono — roda em thread (asyncio.to_thread) pra não
+    travar o event loop durante a chamada de rede (mesmo motivo do embed() em
+    backend/rag/retrieval.py e dos clients em backend/db/supabase.py).
+    """
     try:
-        return get_index().query(vector=query_embedding, top_k=top_k, include_metadata=True)
+        return await asyncio.to_thread(
+            get_index().query, vector=query_embedding, top_k=top_k, include_metadata=True
+        )
     except Exception as e:  # noqa: BLE001
         print(f"[pinecone] query_stardew_valley_content: {e}")
         return None
