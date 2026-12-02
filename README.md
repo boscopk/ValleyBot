@@ -39,7 +39,7 @@ front (React)
 pergunta do usuário ──► POST /api/v1/chat/send
       │
       ▼
-embedding local (sentence-transformers)  ──►  busca vetorial (Pinecone)
+embedding (Pinecone, Gemini ou PyTorch local) ──►  busca vetorial (Pinecone)
       │                                              │
       │                          trechos relevantes da wiki / fórum PT
       ▼                                              │
@@ -66,11 +66,52 @@ embedding local (sentence-transformers)  ──►  busca vetorial (Pinecone)
 ## Stack
 
 **Backend:** FastAPI · Supabase (Auth, Postgres, Storage) · Pinecone (vetores) ·
-`sentence-transformers` (embeddings locais, sem custo de API) · LLM configurável
-(Gemini / Groq / OpenAI / Anthropic, com fallback automático entre provedores)
+embeddings configuráveis (Pinecone Inference, API do Gemini ou `sentence-transformers`/PyTorch local —
+ver abaixo) · LLM configurável (Gemini / Groq / OpenAI / Anthropic, com fallback
+automático entre provedores)
 
 **Frontend:** Vite 5 + React 18 + TypeScript · shadcn/ui (Radix) + Tailwind CSS ·
 TanStack Query · `@supabase/supabase-js`
+
+### Embeddings: local (PyTorch) ou via API
+
+O RAG funciona com três provedores de embedding, trocados por uma variável
+(`EMBEDDING_PROVIDER`), cada um com o seu índice no Pinecone:
+
+| | `local` | `gemini` | `pinecone` (padrão em produção) |
+|---|---|---|---|
+| Como roda | `sentence-transformers` (PyTorch) no próprio processo | API do Gemini | modelo hospedado pelo Pinecone |
+| Modelo / dimensão | `paraphrase-multilingual-MiniLM-L12-v2` / 384 | `gemini-embedding-001` / 768 | `llama-text-embed-v2` / 768 |
+| RAM do backend | ~700 MB | ~86 MB | ~86 MB |
+| Cota grátis | ilimitado (roda local) | 1.000 textos/dia | 5M tokens/mês |
+| Dependências | `requirements-local.txt` | já no `requirements.txt` | já no `requirements.txt` |
+
+Como se chegou nisso:
+
+1. **Local** foi o ponto de partida. Funciona bem, mas o modelo + PyTorch sozinhos
+   ocupam ~650 MB de RAM, mais que os 512 MB da hospedagem grátis, antes de
+   qualquer usuário conectar. Com duas pessoas usando, o servidor travou por falta
+   de memória.
+2. **Gemini** resolveu a memória (~86 MB), mas o free tier conta cada texto no
+   limite diário: re-embeddar a base inteira (7.750 trechos) levaria uma semana, e
+   em produção o teto seria ~1.000 perguntas/dia.
+3. **Pinecone** (o mesmo serviço que já guarda os vetores) também hospeda modelos
+   de embedding, com 5M tokens/mês no plano grátis: a base inteira cabe numa
+   rodada e as perguntas custam poucos tokens. Num teste comparativo, o
+   `llama-text-embed-v2` separou bem melhor trecho relevante de irrelevante do que
+   o `multilingual-e5-large`.
+
+Os três continuam no código (`backend/rag/embeddings.py`,
+`backend/rag/local_embeddings.py`). Pra rodar o modo local:
+
+```bash
+pip install -r requirements.txt -r requirements-local.txt
+# no .env: EMBEDDING_PROVIDER=local e PINECONE_INDEX_NAME=<índice de 384 dims>
+```
+
+Pra trocar de provedor sem acessar a wiki de novo, `python -m backend.ingest.reembed
+--source <índice antigo>` gera os vetores com o provedor atual a partir dos textos
+já indexados e grava no `PINECONE_INDEX_NAME`.
 
 ## Rodando localmente
 
@@ -119,6 +160,12 @@ python -m backend.ingest --help                # todas as opções
 ```
 
 > Fórum oficial e fallback da wiki EN ainda não entram nesta etapa.
+
+> **Atenção (dez/2026):** a wiki passou a ficar atrás de uma verificação anti-bot
+> do Cloudflare, que bloqueia a API com 403, então esse comando não consegue
+> baixar páginas no momento. Pra reconstruir ou trocar de modelo de embedding,
+> use `python -m backend.ingest.reembed` (seção *Embeddings*), que parte dos
+> textos já indexados.
 
 ## Segurança
 

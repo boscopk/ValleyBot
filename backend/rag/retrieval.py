@@ -1,7 +1,6 @@
 """Recuperação de trechos relevantes no vetor DB (Pinecone)."""
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass
 
 from backend.config import settings
@@ -41,10 +40,7 @@ async def retrieve(query: str, top_k: int | None = None) -> list[Snippet]:
     from backend.db.pinecone_db import query_stardew_valley_content
 
     k = top_k or settings.RAG_TOP_K
-    # embed() é síncrono e pesado em CPU (sentence-transformers) — rodar direto
-    # aqui travaria o event loop inteiro, impedindo o backend de atender outras
-    # requisições em paralelo enquanto calcula. to_thread tira isso do loop.
-    vector = await asyncio.to_thread(embed, query)
+    vector = await embed(query)
     response = await query_stardew_valley_content(vector, top_k=k)
     matches = getattr(response, "matches", None) or []
 

@@ -9,6 +9,7 @@ pulada, não aborta o processo — porque nesse ponto o índice já foi zerado.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -79,9 +80,9 @@ def run(
             stale.unlink()
         print(f"[dry-run] chunks vão para {out_path}/ — nada será enviado ao Pinecone.")
     else:
-        from backend.db.pinecone_db import ensure_index_exists, wipe_index
+        from backend.db.pinecone_db import delete_index, ensure_index_exists
+        from backend.rag.embeddings import dimension
 
-        ensure_index_exists(dimension=384)
         if not no_wipe:
             if not assume_yes:
                 resp = input(
@@ -91,7 +92,11 @@ def run(
                 if resp.strip().lower() not in ("y", "yes", "s", "sim"):
                     print("Abortado.")
                     return {"aborted": True}
-            wipe_index()
+            # Apaga o índice inteiro (não só os vetores): se a dimensão do
+            # embedding mudou desde a última ingestão, um upsert na dimensão
+            # nova falha contra um índice criado com a dimensão antiga.
+            delete_index()
+        ensure_index_exists(dimension=dimension())
 
     pages = 0
     skipped = 0
@@ -111,7 +116,7 @@ def run(
         from backend.rag.embeddings import embed_batch
 
         try:
-            values = embed_batch([p["_text"] for p in pending])
+            values = asyncio.run(embed_batch([p["_text"] for p in pending]))
         except Exception as e:  # noqa: BLE001
             print(f"[erro] embed_batch falhou ({len(pending)} chunks perdidos): {e}")
             failed_vectors += len(pending)
