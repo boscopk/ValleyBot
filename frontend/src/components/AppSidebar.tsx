@@ -26,6 +26,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   MessageSquarePlus,
@@ -47,7 +48,14 @@ import junimo from "@/assets/junimo.png";
 import { junimoForChat } from "@/lib/junimoVariants";
 
 export function AppSidebar() {
-  const navigate = useNavigate();
+  const routerNavigate = useNavigate();
+  const { setOpenMobile } = useSidebar();
+  // No celular o sidebar é uma gaveta por cima da tela: fecha ao navegar, senão
+  // ela continua cobrindo a conversa que a pessoa acabou de escolher.
+  const navigate = (to: string) => {
+    routerNavigate(to);
+    setOpenMobile(false);
+  };
   const { user, signOut, isAuthenticated } = useAuth();
   const activeMatch = useMatch("/chat/:chatId");
   const activeChatId = activeMatch?.params.chatId ?? null;
