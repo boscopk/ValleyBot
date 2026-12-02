@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -9,6 +10,7 @@ import {
   HeartHandshake,
   MessagesSquare,
   Receipt,
+  RefreshCw,
   SearchX,
   ShieldAlert,
   UserPlus,
@@ -27,6 +29,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   useAdminAIMetrics,
@@ -111,6 +114,9 @@ function ChartCard({
 
 const AdminMetrics = () => {
   const [days, setDays] = useState<number>(30);
+  const queryClient = useQueryClient();
+  const fetching = useIsFetching({ queryKey: ["admin", "metrics"] }) > 0;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin", "metrics"] });
   const usage = useAdminUsageMetrics(days);
   const ai = useAdminAIMetrics(days);
   const donations = useAdminDonationMetrics();
@@ -141,23 +147,36 @@ const AdminMetrics = () => {
               Uso, saúde da IA, doações e lacunas da base. Dias no horário de Brasília.
             </p>
           </div>
-          <ToggleGroup
-            type="single"
-            value={String(days)}
-            onValueChange={(v) => v && setDays(Number(v))}
-            className="rounded-xl bg-muted p-1"
-            aria-label="Período"
-          >
-            {PERIODS.map((p) => (
-              <ToggleGroupItem
-                key={p}
-                value={String(p)}
-                className="rounded-lg px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft"
-              >
-                {p} dias
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={refresh}
+              disabled={fetching}
+              className="gap-2 rounded-xl"
+              aria-label="Atualizar métricas"
+            >
+              <RefreshCw className={fetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+              Atualizar
+            </Button>
+            <ToggleGroup
+              type="single"
+              value={String(days)}
+              onValueChange={(v) => v && setDays(Number(v))}
+              className="rounded-xl bg-muted p-1"
+              aria-label="Período"
+            >
+              {PERIODS.map((p) => (
+                <ToggleGroupItem
+                  key={p}
+                  value={String(p)}
+                  className="rounded-lg px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft"
+                >
+                  {p} dias
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
         </div>
 
         {/* ------------------------------------------------------------ Uso */}

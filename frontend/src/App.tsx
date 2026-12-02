@@ -55,7 +55,7 @@ const queryClient = new QueryClient({
  */
 function AppHeader() {
   const navigate = useNavigate();
-  const { open } = useSidebar();
+  const { open, isMobile } = useSidebar();
   const match = useMatch("/chat/:chatId");
   const chatId = match?.params.chatId;
   const { messages } = useChat();
@@ -65,7 +65,10 @@ function AppHeader() {
   const deleteChat = useDeleteChat();
   const [isEditing, setIsEditing] = useState(false);
 
-  const showTrigger = !open;
+  // No celular o sidebar é uma gaveta (estado `openMobile`, separado do `open`
+  // do desktop, que fica true). Usar só `!open` escondia o botão no celular e
+  // não havia outro jeito de abrir a gaveta.
+  const showTrigger = isMobile || !open;
   const hasActiveConversation = !!chatId || messages.length > 0;
 
   if (!showTrigger && !hasActiveConversation) return null;
