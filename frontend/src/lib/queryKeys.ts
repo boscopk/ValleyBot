@@ -8,4 +8,5 @@ export const qk = {
   adminStats: ['admin', 'stats'] as const,
   adminUsers: ['admin', 'users'] as const,
   adminDonations: ['admin', 'donations'] as const,
+  donationStatus: (id: string) => ['donations', 'status', id] as const,
 };

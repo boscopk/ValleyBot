@@ -91,10 +91,6 @@ def mock_supabase(monkeypatch):
             "id": "fb-1", "user_id": "user-123", "type": "bug",
             "content": "algo", "status": "pending",
         },
-        "backend.auth.routes.create_user_donation": {
-            "id": "dn-1", "user_id": "user-123", "amount": 15.0,
-            "currency": "BRL", "status": "pending", "payment_method": "pix",
-        },
         "backend.admin.routes.get_all_users": [],
         "backend.admin.routes.get_all_donations": [],
         "backend.admin.routes.get_all_feedback": [],

@@ -280,18 +280,50 @@ async def create_user_feedback(user_id: str, type: str, title: str, content: str
         return None
 
 
-async def create_user_donation(user_id: str, type_id: str, amount: float, payment_method: str):
+async def create_donation(donation_id: str, user_id: Optional[str], amount: float):
+    """Cria a doação como 'pending', antes de chamar o Mercado Pago.
+
+    O id é gerado pelo backend pra virar external_reference/idempotência no MP.
+    """
     def _do():
         res = get_supabase().table("donations").insert({
-            "user_id": user_id, "type_id": type_id, "amount": amount,
-            "currency": "BRL", "status": "pending", "payment_method": payment_method,
+            "id": donation_id, "user_id": user_id, "amount": amount,
+            "currency": "BRL", "status": "pending", "payment_method": "pix",
         }).execute()
         return res.data[0] if res.data else None
 
     try:
         return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
-        print(f"[supabase] create_user_donation: {e}")
+        print(f"[supabase] create_donation: {e}")
+        return None
+
+
+async def get_donation(donation_id: str):
+    def _do():
+        res = (
+            get_supabase().table("donations").select("*")
+            .eq("id", donation_id).limit(1).execute()
+        )
+        return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
+    except Exception as e:  # noqa: BLE001
+        print(f"[supabase] get_donation: {e}")
+        return None
+
+
+async def update_donation(donation_id: str, fields: dict[str, Any]):
+    def _do():
+        payload = {**fields, "updated_at": datetime.now(timezone.utc).isoformat()}
+        res = get_supabase().table("donations").update(payload).eq("id", donation_id).execute()
+        return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
+    except Exception as e:  # noqa: BLE001
+        print(f"[supabase] update_donation: {e}")
         return None
 
 

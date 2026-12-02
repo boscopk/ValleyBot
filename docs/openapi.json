@@ -192,55 +192,6 @@
         ]
       }
     },
-    "/api/v1/auth/donation": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Registra uma doação do usuário",
-        "operationId": "create_donation_api_v1_auth_donation_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Donation"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Donation"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente ou inválido"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/chat/send": {
       "post": {
         "tags": [
@@ -867,6 +818,169 @@
         }
       }
     },
+    "/api/v1/donations/pix": {
+      "post": {
+        "tags": [
+          "donations"
+        ],
+        "summary": "Gera uma cobrança Pix de doação",
+        "description": "Visitante precisa mandar `email` (o Mercado Pago exige no Pix); logado usa o e-mail da conta. Devolve o Pix copia-e-cola e o QR code. Rate limit por IP.",
+        "operationId": "create_pix_donation_api_v1_donations_pix_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DonationPixRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationPixResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas cobranças geradas pelo mesmo IP"
+          },
+          "503": {
+            "description": "Doações não configuradas no servidor"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/donations/{donation_id}": {
+      "get": {
+        "tags": [
+          "donations"
+        ],
+        "summary": "Status de uma doação",
+        "description": "O front consulta até sair de 'pending'. O id é um UUID aleatório.",
+        "operationId": "donation_status_api_v1_donations__donation_id__get",
+        "parameters": [
+          {
+            "name": "donation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Donation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationStatusResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Doação não encontrada"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donations/webhook": {
+      "post": {
+        "tags": [
+          "donations"
+        ],
+        "summary": "Webhook do Mercado Pago",
+        "description": "Chamado pelo Mercado Pago. Valida `x-signature` quando `MERCADOPAGO_WEBHOOK_SECRET` está configurado e sempre reconsulta a order na API do MP antes de mudar o status. Configurar no painel do MP com o evento \"Order\".",
+        "operationId": "mercadopago_webhook_api_v1_donations_webhook_post",
+        "parameters": [
+          {
+            "name": "x-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Signature"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Request-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -1162,6 +1276,29 @@
             "type": "string",
             "title": "Payment Method"
           },
+          "mp_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mp Order Id"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -1173,6 +1310,18 @@
               }
             ],
             "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -1181,10 +1330,127 @@
           "payment_method"
         ],
         "title": "Donation",
+        "description": "Linha da tabela `donations` (listagem do admin)."
+      },
+      "DonationPixRequest": {
+        "properties": {
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Amount",
+            "description": "Valor em reais"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "E-mail do pagador, exigido pelo Mercado Pago no Pix. Obrigatório pra visitante; logado usa o e-mail da conta. Não é armazenado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "DonationPixRequest",
         "example": {
-          "amount": 15.0,
-          "payment_method": "pix"
+          "amount": 10.0,
+          "email": "fazendeiro@example.com"
         }
+      },
+      "DonationPixResponse": {
+        "properties": {
+          "donation_id": {
+            "type": "string",
+            "title": "Donation Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "qr_code": {
+            "type": "string",
+            "title": "Qr Code",
+            "description": "Pix copia-e-cola"
+          },
+          "qr_code_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code Base64",
+            "description": "PNG do QR code em base64"
+          },
+          "ticket_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Url"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "donation_id",
+          "status",
+          "amount",
+          "qr_code"
+        ],
+        "title": "DonationPixResponse"
+      },
+      "DonationStatusResponse": {
+        "properties": {
+          "donation_id": {
+            "type": "string",
+            "title": "Donation Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "'pending' | 'completed' | 'failed' | 'refunded'"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "donation_id",
+          "status",
+          "amount"
+        ],
+        "title": "DonationStatusResponse"
       },
       "Feedback": {
         "properties": {
@@ -1689,11 +1955,15 @@
     },
     {
       "name": "auth",
-      "description": "Operações de um usuário já autenticado pelo Supabase Auth (perfil, avatar, feedback, doação)."
+      "description": "Operações de um usuário já autenticado pelo Supabase Auth (perfil, avatar, feedback)."
     },
     {
       "name": "admin",
       "description": "Rotas restritas a administradores (`is_admin` no perfil)."
+    },
+    {
+      "name": "donations",
+      "description": "Doações via Pix (Mercado Pago). Visitante e logado podem doar."
     }
   ]
 }

@@ -87,6 +87,17 @@ class Settings:
     # de criar) tinha zero limite em /chat/send — fácil de abusar pra estourar
     # custo/cota das chaves de LLM. Chave aqui é o user_id (do JWT), não o IP.
     AUTH_RATE_LIMIT: str = os.getenv("AUTH_RATE_LIMIT", "60/hour")
+    # Criação de cobrança Pix, por IP (cada uma chama a API do Mercado Pago).
+    DONATION_RATE_LIMIT: str = os.getenv("DONATION_RATE_LIMIT", "10/hour")
+
+    # --- Doações (Mercado Pago, Pix) ---
+    MERCADOPAGO_ACCESS_TOKEN: str | None = os.getenv("MERCADOPAGO_ACCESS_TOKEN")
+    # "Assinatura secreta" do webhook (painel do MP → Suas integrações → Webhooks).
+    MERCADOPAGO_WEBHOOK_SECRET: str | None = os.getenv("MERCADOPAGO_WEBHOOK_SECRET")
+    DONATION_MIN_AMOUNT: float = float(os.getenv("DONATION_MIN_AMOUNT", "1"))
+    DONATION_MAX_AMOUNT: float = float(os.getenv("DONATION_MAX_AMOUNT", "1000"))
+    # Mínimo aceito pelo MP é 30.
+    DONATION_PIX_EXPIRATION_MINUTES: int = int(os.getenv("DONATION_PIX_EXPIRATION_MINUTES", "30"))
 
     # --- Mod parqueado ---
     MOD_API_TOKEN: str | None = os.getenv("MOD_API_TOKEN")
