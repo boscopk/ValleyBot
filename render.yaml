@@ -6,6 +6,13 @@ services:
     rootDir: .
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    # Monorepo: não redeploya o backend quando só o front/docs mudam.
+    buildFilter:
+      ignoredPaths:
+        - frontend/**
+        - docs/**
+        - parked/**
+        - "**/*.md"
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.0
