@@ -38,20 +38,11 @@ def test_feedback_created(client, auth_as, mock_supabase):
     mock_supabase["create_user_feedback"].assert_awaited()
 
 
-def test_donation_created(client, auth_as, mock_supabase):
+def test_old_donation_endpoint_removed(client, auth_as, mock_supabase):
+    # Registrava "doação" sem pagamento nenhum; substituído por /donations/pix.
     auth_as(FAKE_USER)
-    r = client.post(
-        "/api/v1/auth/donation", json={"amount": 15.0, "payment_method": "pix"}
-    )
-    assert r.status_code == 201
-
-
-def test_donation_rejects_nonpositive_amount(client, auth_as, mock_supabase):
-    auth_as(FAKE_USER)
-    r = client.post(
-        "/api/v1/auth/donation", json={"amount": 0, "payment_method": "pix"}
-    )
-    assert r.status_code == 422
+    r = client.post("/api/v1/auth/donation", json={"amount": 15.0, "payment_method": "pix"})
+    assert r.status_code in (404, 405)
 
 
 def test_avatar_rejects_non_image(client, auth_as, mock_supabase):

@@ -2,13 +2,12 @@
 
 Signup / login / OAuth acontecem no front, direto com o Supabase Auth.
 Aqui só ficam operações sobre um usuário **já autenticado** (perfil, avatar,
-feedback, doação). Todas exigem `Authorization: Bearer <access token do Supabase>`.
+feedback). Todas exigem `Authorization: Bearer <access token do Supabase>`.
 """
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
 from backend.auth.security import get_current_active_user
 from backend.db.supabase import (
-    create_user_donation,
     create_user_feedback,
     create_user_log,
     update_profile,
@@ -16,7 +15,6 @@ from backend.db.supabase import (
 )
 from backend.models import (
     AvatarResponse,
-    Donation,
     Feedback,
     MeResponse,
     UserProfileUpdate,
@@ -99,26 +97,3 @@ async def create_feedback(
         raise HTTPException(status_code=500, detail="Erro ao criar feedback")
     await create_user_log(current_user["id"], "create_feedback")
     return fb
-
-
-@router.post(
-    "/donation",
-    response_model=Donation,
-    status_code=status.HTTP_201_CREATED,
-    summary="Registra uma doação do usuário",
-    responses=_401,
-)
-async def create_donation(
-    donation_data: Donation,
-    current_user: dict = Depends(get_current_active_user),
-):
-    dn = await create_user_donation(
-        user_id=current_user["id"],
-        type_id=donation_data.type_id or "",
-        amount=donation_data.amount,
-        payment_method=donation_data.payment_method,
-    )
-    if not dn:
-        raise HTTPException(status_code=500, detail="Erro ao processar doação")
-    await create_user_log(current_user["id"], "create_donation")
-    return dn

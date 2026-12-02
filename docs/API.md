@@ -82,7 +82,29 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
 | PUT | `/profile` | `UserProfileUpdate` | perfil atualizado |
 | POST | `/avatar` | multipart `file` (imagem) | `{ avatar_url }` |
 | POST | `/feedback` | `Feedback` (`type`, `content`, `title?`) | `Feedback` (201) |
-| POST | `/donation` | `Donation` (`amount`, `payment_method`) | `Donation` (201) |
+
+### Doações — `/api/v1/donations` (Pix via API de Orders do Mercado Pago, visitante ou logado)
+
+| Método | Caminho | Auth | Corpo | Resposta |
+|---|---|---|---|---|
+| POST | `/pix` | opcional | `{ amount, email? }` | `DonationPixResponse` (201) |
+| GET | `/{donation_id}` | — | — | `DonationStatusResponse` |
+| POST | `/webhook` | assinatura do MP | notificação do MP | `{ ok: true }` |
+
+- **`POST /pix`**: cria a doação como `pending` e uma order Pix no Mercado Pago.
+  Devolve `qr_code` (copia-e-cola), `qr_code_base64` (PNG) e `expires_at`.
+  Visitante precisa mandar `email` (exigência do MP no Pix; não é armazenado);
+  logado usa o e-mail da conta. Valor entre `DONATION_MIN_AMOUNT` e
+  `DONATION_MAX_AMOUNT`; rate limit por IP (`DONATION_RATE_LIMIT`). `503` se o
+  `MERCADOPAGO_ACCESS_TOKEN` não estiver configurado.
+- **`GET /{donation_id}`**: o front consulta a cada poucos segundos. Enquanto
+  estiver `pending`, o backend confere a order direto no MP, então funciona
+  mesmo sem webhook (dev local). Status: `pending` | `completed` | `failed` | `refunded`.
+- **`POST /webhook`**: chamado pelo MP (configurar no painel com o evento
+  "Order"; na API de Orders a URL não vai na criação). Com
+  `MERCADOPAGO_WEBHOOK_SECRET`, valida o header `x-signature` (HMAC-SHA256). Em
+  qualquer caso o status só muda depois de reconsultar a order na API do MP e
+  conferir `external_reference` e valor pago; o corpo da notificação nunca decide nada.
 
 ### Admin — `/api/v1/admin` (exige `Authorization` + `is_admin`)
 
@@ -99,7 +121,8 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
 Os schemas completos (campos, tipos, exemplos) estão em `GET /openapi.json` /
 `components.schemas`. Os principais: `ChatSendRequest`, `ChatSendResponse`,
 `MeResponse`, `UserProfile`, `UserProfileUpdate`, `ChatHistory`, `Message`,
-`Feedback`, `Donation`, `SystemStats`.
+`Feedback`, `Donation`, `DonationPixRequest`, `DonationPixResponse`,
+`DonationStatusResponse`, `SystemStats`.
 
 ## Regenerar o snapshot
 

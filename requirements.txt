@@ -10,8 +10,9 @@ python-jose[cryptography]>=3.3   # verificação do JWT do Supabase
 # --- Dados ---
 supabase>=2.4
 pinecone>=5.0
+httpx>=0.27                      # API do Mercado Pago (doações Pix)
 
-# --- RAG / ingestão (embedding vem da API do Gemini, via google-genai abaixo) ---
+# --- RAG / ingestão (embedding via API: Pinecone Inference por padrão) ---
 nltk>=3.8
 beautifulsoup4>=4.12
 requests>=2.31

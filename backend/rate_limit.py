@@ -21,8 +21,13 @@ def _parse_limit(spec: str) -> tuple[int, int]:
 
 
 class SlidingWindowLimiter:
-    def __init__(self, spec: str) -> None:
+    def __init__(
+        self,
+        spec: str,
+        detail: str = "Muitas mensagens. Faça login para continuar ou tente mais tarde.",
+    ) -> None:
         self.max_hits, self.window = _parse_limit(spec)
+        self.detail = detail
         self._hits: dict[str, list[float]] = {}
         self._lock = threading.Lock()
 
@@ -35,7 +40,7 @@ class SlidingWindowLimiter:
                 retry = int(hits[0] + self.window - now) + 1
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail="Muitas mensagens. Faça login para continuar ou tente mais tarde.",
+                    detail=self.detail,
                     headers={"Retry-After": str(retry)},
                 )
             hits.append(now)
@@ -44,6 +49,10 @@ class SlidingWindowLimiter:
 
 guest_chat_limiter = SlidingWindowLimiter(settings.GUEST_RATE_LIMIT)
 auth_chat_limiter = SlidingWindowLimiter(settings.AUTH_RATE_LIMIT)
+donation_limiter = SlidingWindowLimiter(
+    settings.DONATION_RATE_LIMIT,
+    detail="Muitas cobranças Pix geradas. Tente de novo mais tarde.",
+)
 
 
 def enforce_guest_chat_limit(request: Request) -> None:
@@ -53,3 +62,8 @@ def enforce_guest_chat_limit(request: Request) -> None:
 
 def enforce_auth_chat_limit(user_id: str) -> None:
     auth_chat_limiter.check(f"auth_chat:{user_id}")
+
+
+def enforce_donation_limit(request: Request) -> None:
+    client = request.client.host if request.client else "unknown"
+    donation_limiter.check(f"donation:{client}")

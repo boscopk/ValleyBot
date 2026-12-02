@@ -172,21 +172,49 @@ class Feedback(BaseModel):
 
 
 class Donation(BaseModel):
+    """Linha da tabela `donations` (listagem do admin)."""
     id: Optional[str] = None
     user_id: Optional[str] = None
     type_id: Optional[str] = None
     amount: float = Field(..., gt=0)
     currency: str = "BRL"
-    status: str = "pending"  # 'pending' | 'completed' | 'failed'
+    status: str = "pending"  # 'pending' | 'completed' | 'failed' | 'refunded'
     payment_method: str
+    mp_order_id: Optional[str] = None
+    expires_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DonationPixRequest(BaseModel):
+    amount: float = Field(..., gt=0, description="Valor em reais")
+    email: Optional[EmailStr] = Field(
+        None,
+        description="E-mail do pagador, exigido pelo Mercado Pago no Pix. Obrigatório "
+        "pra visitante; logado usa o e-mail da conta. Não é armazenado.",
+    )
 
     model_config = ConfigDict(
-        from_attributes=True,
-        json_schema_extra={
-            "example": {"amount": 15.0, "payment_method": "pix"}
-        },
+        json_schema_extra={"example": {"amount": 10.0, "email": "fazendeiro@example.com"}}
     )
+
+
+class DonationPixResponse(BaseModel):
+    donation_id: str
+    status: str
+    amount: float
+    qr_code: str = Field(..., description="Pix copia-e-cola")
+    qr_code_base64: Optional[str] = Field(None, description="PNG do QR code em base64")
+    ticket_url: Optional[str] = None
+    expires_at: Optional[datetime] = None
+
+
+class DonationStatusResponse(BaseModel):
+    donation_id: str
+    status: str = Field(..., description="'pending' | 'completed' | 'failed' | 'refunded'")
+    amount: float
 
 
 # --------------------------------------------------------------------------- #

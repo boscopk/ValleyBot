@@ -54,5 +54,11 @@ services:
         value: 20/hour
       - key: AUTH_RATE_LIMIT
         value: 60/hour
+      - key: MERCADOPAGO_ACCESS_TOKEN
+        sync: false
+      - key: MERCADOPAGO_WEBHOOK_SECRET
+        sync: false
+      - key: DONATION_RATE_LIMIT
+        value: 10/hour
       - key: MOD_API_TOKEN
         sync: false
