@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
+from backend import telemetry
 from backend.llm import get_llm
 from backend.rag import retrieve
 from backend.rag.retrieval import Snippet
@@ -91,6 +92,7 @@ def _format_context(snippets: list[Snippet]) -> tuple[str, list[str]]:
 async def generate_response(user_message: str, history: list[dict] | None = None) -> str:
     """Gera a resposta do assistente para uma mensagem, dado o histórico da conversa."""
     if is_greeting(user_message):
+        telemetry.note(greeting=True)
         return "Olá! Como posso ajudar na sua fazenda hoje?"
 
     mode = classify_complexity(user_message)
@@ -98,6 +100,11 @@ async def generate_response(user_message: str, history: list[dict] | None = None
 
     try:
         snippets = await retrieve(user_message)
+        top = max(snippets, key=lambda s: s.score, default=None)
+        telemetry.note(
+            rag_top_score=round(top.score, 4) if top else None,
+            rag_top_title=top.title if top else None,
+        )
         context, sources = _format_context(snippets)
 
         prompt = f"""[Material de referência da wiki/fórum — NÃO é a conversa, é só consulta]
@@ -120,9 +127,13 @@ Tarefa:
 - {"Pergunta objetiva: até 2 parágrafos + 1 lista de 3–6 dicas." if mode == "objective" else "Pergunta complexa: markdown completo, até 400 palavras."}
 - Finalize com uma pergunta curta de follow-up.
 """
-        answer = await get_llm().complete(
+        llm = get_llm()
+        telemetry.pop_llm_used()
+        answer = await llm.complete(
             system=ASSISTANT_PERSONA, user=prompt, max_tokens=max_tokens, temperature=0.5
         )
+        used = telemetry.pop_llm_used() or {"llm_provider": llm.name, "used_fallback": False}
+        telemetry.note(**used)
         if not answer:
             return "Desculpe, não consegui gerar uma resposta agora. Pode tentar de novo?"
 
@@ -132,6 +143,7 @@ Tarefa:
 
     except Exception as e:  # noqa: BLE001 — degradação graciosa para o usuário
         print(f"[pipeline] erro ao gerar resposta: {e}")
+        telemetry.note(error=True)
         return "Desculpe, tive um problema ao processar sua mensagem. Pode tentar novamente?"
 
 

@@ -405,3 +405,40 @@ async def get_system_stats():
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] get_system_stats: {e}")
         return {}
+
+
+# --------------------------------------------------------------------------- #
+# Métricas do admin (leitura em lote)
+# --------------------------------------------------------------------------- #
+_PAGE = 1000  # teto padrão de linhas por requisição do PostgREST
+
+
+async def fetch_rows(
+    table: str,
+    columns: str,
+    *,
+    since: Optional[str] = None,
+    ts_column: str = "created_at",
+    max_rows: int = 50_000,
+) -> list[dict[str, Any]]:
+    """Busca linhas (opcionalmente a partir de `since`), paginando de 1000 em 1000."""
+    def _do():
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while offset < max_rows:
+            q = get_supabase().table(table).select(columns)
+            if since:
+                q = q.gte(ts_column, since)
+            res = q.order(ts_column, desc=True).range(offset, offset + _PAGE - 1).execute()
+            batch = res.data or []
+            rows.extend(batch)
+            if len(batch) < _PAGE:
+                break
+            offset += _PAGE
+        return rows
+
+    try:
+        return await asyncio.to_thread(_do)
+    except Exception as e:  # noqa: BLE001
+        print(f"[supabase] fetch_rows({table}): {e}")
+        return []

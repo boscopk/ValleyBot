@@ -16,6 +16,9 @@ os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret")
 os.environ.setdefault("PINECONE_API_KEY", "test-pinecone-key")
 os.environ.setdefault("GEMINI_API_KEY", "test-gemini-key")
 os.environ.setdefault("LLM_PROVIDER", "gemini")
+# Eventos de uso gravam no Supabase em segundo plano; nos testes, desligados
+# (tests/test_telemetry.py liga explicitamente com o insert mockado).
+os.environ["USAGE_EVENTS_ENABLED"] = "false"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -99,6 +102,7 @@ def mock_supabase(monkeypatch):
         },
         "backend.admin.routes.update_feedback_status": {"id": "fb-1", "status": "resolved"},
         "backend.admin.routes.create_user_log": {},
+        "backend.admin.routes.fetch_rows": [],
     }
     stubs: dict[str, AsyncMock] = {}
     for path, value in defaults.items():

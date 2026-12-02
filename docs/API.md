@@ -115,6 +115,15 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
 | GET | `/donations` | `skip`, `limit` | `Donation[]` |
 | GET | `/feedback` | `status?`, `skip`, `limit` | `Feedback[]` |
 | PUT | `/feedback/{feedback_id}` | `status` | `{ status, feedback_id }` |
+| GET | `/metrics/usage` | `days` (1–180, padrão 30) | `UsageMetrics`: série diária de perguntas (visitante/logado), novos usuários, doações pagas |
+| GET | `/metrics/ai` | `days` (1–90, padrão 7) | `AIHealthMetrics`: provedor que respondeu, fallback, erros, latência média/p95, sem contexto, bloqueios de rate limit |
+| GET | `/metrics/donations` | — | `DonationMetrics`: Pix gerados vs pagos, ticket médio, visitante/logado, por mês |
+| GET | `/metrics/gaps` | `days`, `limit` | `KnowledgeGap[]`: perguntas em que a busca não achou trecho relevante |
+
+As métricas vêm da tabela `usage_events` (migration 0006), gravada em segundo
+plano a cada pergunta do chat e a cada bloqueio de rate limit. Não guarda IP; o
+texto da pergunta só é guardado quando é lacuna (score abaixo de `RAG_GAP_SCORE`).
+Dias agrupados no horário de Brasília.
 
 ## Schemas
 
