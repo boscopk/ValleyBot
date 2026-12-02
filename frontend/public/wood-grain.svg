@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">
+  <!-- Veio de madeira processual (ruído fractal esticado na horizontal),
+       gerado por filtro SVG — não é um asset do jogo nem foto de banco de
+       imagem. Tileável (stitchTiles) em blocos de 220x220px. -->
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.22" numOctaves="4" seed="7" stitchTiles="stitch" result="noise"/>
+    <feColorMatrix in="noise" type="matrix" values="
+      0 0 0 0 0
+      0 0 0 0 0
+      0 0 0 0 0
+      0.55 0.3 0.1 0 -0.35" result="grainAlpha"/>
+    <feComponentTransfer in="grainAlpha" result="grainAlphaAdj">
+      <feFuncA type="gamma" amplitude="1.6" exponent="2.2" offset="0"/>
+    </feComponentTransfer>
+    <feFlood flood-color="#3a1d05" result="darkColor"/>
+    <feComposite in="darkColor" in2="grainAlphaAdj" operator="in"/>
+  </filter>
+  <rect width="220" height="220" filter="url(#grain)"/>
+</svg>
