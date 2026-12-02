@@ -17,25 +17,10 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-  build: {
-    rollupOptions: {
-      output: {
-        // Agrupa dependências grandes em chunks próprios (cacheáveis à parte
-        // do código da app) além do code-splitting por rota do App.tsx.
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return undefined;
-          if (id.includes("@supabase")) return "vendor-supabase";
-          if (id.includes("@tanstack")) return "vendor-query";
-          if (id.includes("react-router")) return "vendor-router";
-          if (id.includes("@radix-ui") || id.includes("cmdk") || id.includes("vaul")) {
-            return "vendor-ui";
-          }
-          if (id.includes("react-dom") || /[\\/]react[\\/]/.test(id) || id.includes("scheduler")) {
-            return "vendor-react";
-          }
-          return "vendor";
-        },
-      },
-    },
-  },
+  // Sem manualChunks: a divisão manual criava um ciclo de import entre o
+  // chunk do React e o chunk "catch-all" (um importava do outro) — só
+  // aparecia no build de produção (vite build), nunca no `npm run dev`, e
+  // quebrava com "Cannot read properties of undefined (reading 'forwardRef')"
+  // dependendo da ordem de avaliação dos módulos no navegador. O chunking
+  // automático do Rollup evita esse tipo de ciclo.
 });
