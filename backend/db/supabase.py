@@ -105,21 +105,27 @@ async def update_profile(user_id: str, data: dict) -> Optional[dict]:
         return None
 
 
-async def upload_user_avatar(user_id: str, file: UploadFile) -> Optional[str]:
-    content = await file.read()
-    ext = (file.filename or "png").rsplit(".", 1)[-1]
+async def upload_user_avatar(user_id: str, content: bytes, mime: str, ext: str) -> Optional[str]:
+    """Sobe o avatar já validado (backend/auth/avatar.py). Caminho = id do
+    usuário autenticado + extensão derivada do conteúdo, nunca do nome do
+    arquivo. Devolve a URL pública com `?v=` pra furar o cache do navegador
+    quando a pessoa troca a foto."""
     path = f"{user_id}.{ext}"
 
     def _do():
         storage = get_supabase().storage.from_("avatars")
-        storage.upload(path, content, {"upsert": "true", "content-type": file.content_type})
+        storage.upload(path, content, {"upsert": "true", "content-type": mime})
         return storage.get_public_url(path)
 
     try:
-        return await asyncio.to_thread(_do)
+        url = await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] upload_user_avatar: {e}")
         return None
+    if not url:
+        return None
+    base = url.split("?", 1)[0]
+    return f"{base}?v={int(datetime.now(timezone.utc).timestamp())}"
 
 
 # --------------------------------------------------------------------------- #

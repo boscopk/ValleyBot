@@ -14,7 +14,7 @@ para quem consome a API (ex.: o front-end). A referência viva e interativa est�
 | Base URL (dev) | `http://localhost:5000` |
 | Prefixo de versão | **`/api/v1`** — todos os endpoints de negócio |
 | Fora da versão | `GET /` (ping) e `GET /health` — para health check / probes |
-| Formato | JSON em tudo, exceto `POST /api/v1/auth/avatar` (multipart) |
+| Formato | JSON em tudo, exceto `POST /api/v1/auth/avatar` (multipart). Corpo máx. 1 MB (6 MB no avatar) → `413` |
 
 ## Autenticação
 
@@ -97,8 +97,8 @@ com o mesmo id devolve o chat já criado, nunca duplica — índice único
 | Método | Caminho | Corpo | Resposta |
 |---|---|---|---|
 | GET | `/me` | — | `MeResponse` |
-| PUT | `/profile` | `UserProfileUpdate` | perfil atualizado |
-| POST | `/avatar` | multipart `file` (imagem) | `{ avatar_url }` |
+| PUT | `/profile` | `UserProfileUpdate` (`username` 3–20, `bio` ≤ 280, `avatar_url` só do Storage/Google) | perfil atualizado |
+| POST | `/avatar` | multipart `file` (PNG/JPEG/WEBP/GIF, ≤ 5 MB; tipo conferido pelo conteúdo) | `{ avatar_url }` |
 
 ### Feedback — `/api/v1/feedback` (visitante ou logado)
 

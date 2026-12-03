@@ -2,6 +2,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.admin.routes import router as admin_router
+from backend.body_limit import BodyLimitMiddleware
 from backend.auth.routes import router as auth_router
 from backend.chat.routes import router as chat_router
 from backend.feedback.routes import router as feedback_router
@@ -34,6 +35,9 @@ app = FastAPI(
     contact={"name": "ValleyBot", "url": "https://github.com/boscopk/ValleyBot"},
     license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
 )
+
+# Antes do CORS = fica por dentro dele (o último add_middleware é o mais externo).
+app.add_middleware(BodyLimitMiddleware)
 
 if settings.CORS_ENABLED:
     # Origens explícitas (nunca "*" junto de allow_credentials — o browser rejeita).
