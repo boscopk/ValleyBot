@@ -17,6 +17,8 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { PageLoader } from "@/components/PageLoader";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
+import { AuthDialogProvider } from "@/contexts/AuthDialogContext";
+import { SignupNudge } from "@/components/SignupNudge";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useChatHistory, useRenameChat, useDeleteChat } from "@/hooks/useChat";
 import { useResizableSidebar } from "@/hooks/useResizableSidebar";
@@ -178,39 +180,46 @@ const AppLayout = () => {
           de mensagens internamente. Com min-h-screen, uma resposta grande
           fazia a página INTEIRA crescer (empurrando o input pra fora da
           tela) em vez de só a lista de mensagens rolar por dentro. */}
-      <div className="flex h-screen w-full">
-        <AppSidebar />
-        {/* Alça de redimensionar — fica bem na borda do sidebar (que é
-            position:fixed por dentro do componente Sidebar; isto aqui é só o
-            "espaçador" em fluxo normal logo depois dele). */}
-        <SidebarResizeHandle wrapperRef={wrapperRef} startResize={startResize} />
-        {/* min-w-0: sem isso o item flex não encolhe abaixo da largura do
-            conteúdo, e o gráfico do Recharts (ResponsiveContainer mede o pai)
-            alargava a página inteira com barra de rolagem horizontal. */}
-        <div className="flex-1 flex flex-col min-h-0 min-w-0">
-          {/* ChatProvider mora aqui, acima do <Outlet> E do AppHeader (que
-              também lê `messages` dele pra saber se mostra o título), de
-              propósito: "/" e "/chat/:chatId" são <Route>s diferentes, então
-              o componente de página remonta ao navegar entre elas — qualquer
-              estado da conversa guardado nele se perderia. Aqui ele sobrevive
-              porque AppLayout não remonta (é a rota de layout). */}
-          <ChatProvider>
-            <AppHeader />
-            {/* overflow-y-auto: páginas como Profile/Admin (altura de
-                conteúdo normal, sem scroll próprio) precisam de algum
-                ancestral que vire scrollável quando o conteúdo passa de
-                100vh-header — sem isso, min-h-0 só corta o excesso, sem
-                deixar alcançável. Pro chat isso nunca entra em ação: o
-                StardewChat já ocupa exatamente h-full com overflow-hidden
-                próprio e rolagem interna via ScrollArea. */}
-            <main className="flex-1 flex flex-col min-h-0 overflow-y-auto">
-              <Suspense fallback={<PageLoader />}>
-                <Outlet />
-              </Suspense>
-            </main>
-          </ChatProvider>
-        </div>
-      </div>
+      {/* AuthDialogProvider: login em popup por cima do chat (o sidebar e o
+          convite pra criar conta abrem ele). ChatProvider envolve também o
+          sidebar, que usa o startNewChat no "Nova Conversa". Os dois moram
+          na rota de layout, que não remonta ao trocar de página (ver abaixo). */}
+      <AuthDialogProvider>
+        <ChatProvider>
+          <SignupNudge />
+          <div className="flex h-screen w-full">
+            <AppSidebar />
+            {/* Alça de redimensionar — fica bem na borda do sidebar (que é
+                position:fixed por dentro do componente Sidebar; isto aqui é só o
+                "espaçador" em fluxo normal logo depois dele). */}
+            <SidebarResizeHandle wrapperRef={wrapperRef} startResize={startResize} />
+            {/* min-w-0: sem isso o item flex não encolhe abaixo da largura do
+                conteúdo, e o gráfico do Recharts (ResponsiveContainer mede o pai)
+                alargava a página inteira com barra de rolagem horizontal. */}
+            <div className="flex-1 flex flex-col min-h-0 min-w-0">
+              {/* ChatProvider (lá em cima) fica acima do <Outlet> E do AppHeader
+                  (que também lê `messages` dele pra saber se mostra o título), de
+                  propósito: "/" e "/chat/:chatId" são <Route>s diferentes, então
+                  o componente de página remonta ao navegar entre elas — qualquer
+                  estado da conversa guardado nele se perderia. Aqui ele sobrevive
+                  porque AppLayout não remonta (é a rota de layout). */}
+              <AppHeader />
+              {/* overflow-y-auto: páginas como Profile/Admin (altura de
+                  conteúdo normal, sem scroll próprio) precisam de algum
+                  ancestral que vire scrollável quando o conteúdo passa de
+                  100vh-header — sem isso, min-h-0 só corta o excesso, sem
+                  deixar alcançável. Pro chat isso nunca entra em ação: o
+                  StardewChat já ocupa exatamente h-full com overflow-hidden
+                  próprio e rolagem interna via ScrollArea. */}
+              <main className="flex-1 flex flex-col min-h-0 overflow-y-auto">
+                <Suspense fallback={<PageLoader />}>
+                  <Outlet />
+                </Suspense>
+              </main>
+            </div>
+          </div>
+        </ChatProvider>
+      </AuthDialogProvider>
     </SidebarProvider>
   );
 };

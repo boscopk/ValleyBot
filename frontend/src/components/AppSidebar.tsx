@@ -41,6 +41,8 @@ import {
   MessageSquareHeart,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAuthDialog } from "@/contexts/AuthDialogContext";
+import { useChat } from "@/contexts/ChatContext";
 import { DonationDialog } from "@/components/DonationDialog";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { useChatHistory, useDeleteChat, useRenameChat } from "@/hooks/useChat";
@@ -59,6 +61,13 @@ export function AppSidebar() {
     setOpenMobile(false);
   };
   const { user, signOut, isAuthenticated } = useAuth();
+  const { openAuth } = useAuthDialog();
+  const { startNewChat } = useChat();
+  // Popup por cima do chat (a conversa do visitante continua na tela).
+  const openLogin = (tab: "login" | "register" = "login") => {
+    setOpenMobile(false);
+    openAuth({ tab });
+  };
   const activeMatch = useMatch("/chat/:chatId");
   const activeChatId = activeMatch?.params.chatId ?? null;
 
@@ -85,7 +94,7 @@ export function AppSidebar() {
 
   const handleLogout = async () => {
     await signOut();
-    navigate("/auth");
+    navigate("/");
   };
 
   return (
@@ -112,7 +121,10 @@ export function AppSidebar() {
         {/* Nova Conversa */}
         <div className="p-3">
           <Button
-            onClick={() => navigate("/")}
+            onClick={() => {
+              startNewChat();
+              setOpenMobile(false);
+            }}
             className="w-full justify-start gap-2 rounded-xl panel-wood text-wood-ink hover:brightness-110 transition-smooth"
           >
             <MessageSquarePlus className="h-4 w-4" />
@@ -231,20 +243,41 @@ export function AppSidebar() {
             </ScrollArea>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-sidebar-foreground/60">
-            <MessageSquare className="h-8 w-8 opacity-50" />
-            <p className="text-sm">
-              Entre para salvar suas conversas e ver o histórico.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/auth")}
-              className="gap-2 bg-sidebar border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <LogIn className="h-4 w-4" />
-              Entrar
-            </Button>
+          // Onde ficaria o histórico: mostra o que a pessoa ganha entrando.
+          <div className="flex-1 overflow-hidden">
+            <div className="px-4 py-2">
+              <h3 className="text-sm font-medium text-sidebar-foreground/60">Histórico</h3>
+            </div>
+            <div className="px-3">
+              <div className="space-y-1.5 opacity-40" aria-hidden="true">
+                {["w-4/5", "w-3/5", "w-2/3"].map((w) => (
+                  <div key={w} className="flex items-center gap-2 rounded-xl p-2.5">
+                    <div className="h-5 w-5 shrink-0 rounded-md bg-sidebar-foreground/20" />
+                    <div className={cn("h-2.5 rounded-full bg-sidebar-foreground/20", w)} />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 space-y-3 rounded-xl border border-dashed border-sidebar-border p-4 text-center">
+                <p className="text-sm text-sidebar-foreground/80">
+                  Suas conversas ficam salvas aqui. Entre pra não perder.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => openLogin("register")}
+                  className="w-full gap-2 bg-gradient-farm text-white hover:brightness-110"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Criar conta grátis
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => openLogin("login")}
+                  className="text-xs text-sidebar-foreground/70 hover:text-sidebar-foreground hover:underline"
+                >
+                  Já tenho conta
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </SidebarContent>
@@ -315,7 +348,7 @@ export function AppSidebar() {
           ) : (
             <SidebarMenuItem>
               <SidebarMenuButton
-                onClick={() => navigate("/auth")}
+                onClick={() => openLogin("login")}
                 className="w-full justify-start p-3 gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               >
                 <LogIn className="h-4 w-4" />

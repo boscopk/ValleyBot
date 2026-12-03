@@ -103,6 +103,8 @@ class Settings:
     FEEDBACK_RATE_LIMIT: str = os.getenv("FEEDBACK_RATE_LIMIT", "5/hour")
     # Criação de cobrança Pix, por IP (cada uma chama a API do Mercado Pago).
     DONATION_RATE_LIMIT: str = os.getenv("DONATION_RATE_LIMIT", "10/hour")
+    # Importar conversa de visitante pra conta (por usuário).
+    CHAT_IMPORT_RATE_LIMIT: str = os.getenv("CHAT_IMPORT_RATE_LIMIT", "10/hour")
 
     # --- Doações (Mercado Pago, Pix) ---
     MERCADOPAGO_ACCESS_TOKEN: str | None = os.getenv("MERCADOPAGO_ACCESS_TOKEN")

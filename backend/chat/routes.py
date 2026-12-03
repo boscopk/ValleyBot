@@ -23,13 +23,19 @@ from backend.db.supabase import (
 )
 from backend.models import (
     ChatHistory,
+    ChatImportRequest,
+    ChatImportResponse,
     ChatRenameRequest,
     ChatSendRequest,
     ChatSendResponse,
     Message,
     SuggestionsResponse,
 )
-from backend.rate_limit import enforce_auth_chat_limit, enforce_guest_chat_limit
+from backend.rate_limit import (
+    enforce_auth_chat_limit,
+    enforce_chat_import_limit,
+    enforce_guest_chat_limit,
+)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -141,6 +147,62 @@ async def send_message(
     await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
 
     return {"response": assistant_response, "chat_id": chat_id, "guest": False}
+
+
+@router.post(
+    "/import",
+    response_model=ChatImportResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Salva na conta uma conversa feita como visitante",
+    description=(
+        "Chamado pelo front logo depois do login/cadastro, com as mensagens que o "
+        "visitante trocou antes de entrar — vira um chat novo no histórico. Mesmas "
+        "regras por mensagem do `history` de visitante (role user/assistant, até "
+        "2000 caracteres), 2 a 40 mensagens, com pelo menos uma de cada role. "
+        "Não chama o LLM de resposta (só o de título). Rate limit por usuário."
+    ),
+    responses={
+        status.HTTP_400_BAD_REQUEST: {"description": "Conversa sem pergunta ou sem resposta"},
+        status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Rate limit por usuário"},
+    },
+)
+async def import_guest_chat(
+    payload: ChatImportRequest,
+    current_user=Depends(get_current_active_user),
+):
+    turns = [t for t in payload.messages if t.content.strip()]
+    first_user = next((t for t in turns if t.role == "user"), None)
+    first_answer = next((t for t in turns if t.role == "assistant"), None)
+    if not first_user or not first_answer:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A conversa precisa ter ao menos uma pergunta e uma resposta",
+        )
+
+    user_id = current_user["id"]
+    enforce_chat_import_limit(user_id)
+
+    title = await generate_chat_title(first_user.content, first_answer.content)
+    last_user = next(t for t in reversed(turns) if t.role == "user")
+    new_chat = await create_chat(
+        user_id=user_id, title=title, season="spring", day=1, last_message=last_user.content
+    )
+    if not new_chat:
+        raise HTTPException(status_code=500, detail="Erro ao criar chat")
+    chat_id = new_chat["id"]
+
+    # Em sequência (não em paralelo) pra o timestamp de cada uma manter a ordem.
+    for t in turns:
+        saved = await create_message(
+            chat_id=chat_id, user_id=user_id, role=t.role, content=t.content
+        )
+        if not saved:
+            await delete_chat(chat_id)
+            raise HTTPException(status_code=500, detail="Erro ao salvar a conversa")
+
+    await update_user_stats(user_id, increment_messages=len(turns), increment_sessions=1)
+    await create_user_log(user_id, "import_guest_chat", {"chat_id": chat_id, "messages": len(turns)})
+    return {"chat_id": chat_id, "title": title}
 
 
 @router.get(

@@ -15,6 +15,16 @@ import { toast } from 'sonner';
 import { apiService, ApiError, Message } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { qk } from '@/lib/queryKeys';
+import {
+  clearGuestChat,
+  isImportable,
+  loadGuestChat,
+  saveGuestChat,
+} from '@/lib/guestChat';
+
+// Mesmo limite do back (ChatSendRequest.history). Sem cortar, a 11ª pergunta
+// de um visitante voltava 422.
+const GUEST_HISTORY_MAX = 20;
 
 let localSeq = 0;
 const makeLocalMessage = (
@@ -43,6 +53,12 @@ interface ChatContextValue {
   isGuest: boolean;
 }
 
+const toTurns = (msgs: Message[]) =>
+  msgs.map((m) => ({
+    role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
+    content: m.content,
+  }));
+
 const ChatContext = createContext<ChatContextValue | undefined>(undefined);
 
 /**
@@ -55,8 +71,10 @@ const ChatContext = createContext<ChatContextValue | undefined>(undefined);
  * área de chat lia de `useState` local (que não sobrevive ao remount).
  *
  * - Logado: carrega o chat da URL e o back persiste tudo.
- * - Visitante: conversa só em memória; manda `history` a cada envio e trata
- *   o rate limit (`429` + `Retry-After`).
+ * - Visitante: o back não salva nada; manda `history` a cada envio e trata
+ *   o rate limit (`429` + `Retry-After`). A conversa fica no navegador
+ *   (`lib/guestChat`) e, quando a pessoa entra/cria conta, é importada pra
+ *   conta (`POST /chat/import`) e vira o primeiro chat do histórico.
  */
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -71,6 +89,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // quando acabamos de criar o chat, evita um reload que sobrescreveria o
   // estado que já tem a conversa.
   const skipNextLoad = useRef<string | null>(null);
+  // importação da conversa de visitante em andamento (não limpar a tela)
+  const importing = useRef(false);
 
   // Atualizar/fechar a aba enquanto uma mensagem está em trânsito cancela a
   // requisição no navegador — o cliente nunca fica sabendo da resposta (nem
@@ -85,11 +105,49 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isSending]);
 
+  // Acabou de entrar com uma conversa de visitante guardada → salva na conta.
+  // Declarado ANTES do efeito de carregar o chat: os dois rodam no mesmo
+  // commit e aquele precisa ver `importing` já ligado pra não limpar a tela.
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || importing.current) return;
+    const turns = loadGuestChat();
+    if (turns.length === 0) return;
+    clearGuestChat();
+    if (!isImportable(turns)) return;
+
+    importing.current = true;
+    setMessages(turns.map((t) => makeLocalMessage(t.role, t.content)));
+    apiService
+      .importGuestChat(turns)
+      .then((res) => {
+        queryClient.invalidateQueries({ queryKey: qk.chatHistory });
+        setMessages((prev) => prev.map((m) => ({ ...m, chat_id: res.chat_id })));
+        skipNextLoad.current = res.chat_id;
+        navigate(`/chat/${res.chat_id}`, { replace: true });
+        toast.success('Sua conversa foi salva no histórico.');
+      })
+      .catch((err) => {
+        // Falha temporária: guarda de novo pra tentar no próximo carregamento.
+        if (!(err instanceof ApiError) || err.status >= 500) saveGuestChat(turns);
+        toast.error('Não foi possível salvar a conversa de visitante na sua conta.');
+      })
+      .finally(() => {
+        importing.current = false;
+      });
+  }, [authLoading, isAuthenticated, navigate, queryClient]);
+
   useEffect(() => {
     if (authLoading) return;
 
-    if (!isAuthenticated || !chatId) {
-      setMessages([]);
+    if (!isAuthenticated) {
+      // Visitante: recupera a conversa guardada (recarregou a página, voltou
+      // do Google sem concluir o login, etc).
+      setMessages(loadGuestChat().map((t) => makeLocalMessage(t.role, t.content)));
+      return;
+    }
+
+    if (!chatId) {
+      if (!importing.current) setMessages([]);
       return;
     }
 
@@ -129,10 +187,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       try {
         const guestHistory = !isAuthenticated
-          ? historyBefore.map((m) => ({
-              role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
-              content: m.content,
-            }))
+          ? toTurns(historyBefore).slice(-GUEST_HISTORY_MAX)
           : undefined;
 
         const res = await apiService.sendMessage(
@@ -147,6 +202,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           res.chat_id ?? chatId,
         );
         setMessages((prev) => [...prev, assistantMsg]);
+        if (!isAuthenticated) {
+          saveGuestChat(toTurns([...historyBefore, userMsg, assistantMsg]));
+        }
 
         if (isAuthenticated) {
           queryClient.invalidateQueries({ queryKey: qk.chatHistory });
@@ -175,8 +233,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const startNewChat = useCallback(() => {
     setMessages([]);
+    if (!isAuthenticated) clearGuestChat();
     navigate('/');
-  }, [navigate]);
+  }, [navigate, isAuthenticated]);
 
   const value = useMemo<ChatContextValue>(
     () => ({
