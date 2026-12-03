@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import UploadFile as FastAPIUploadFile
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
 
 # --------------------------------------------------------------------------- #
 # Usuário / perfil
@@ -34,10 +34,42 @@ class UserProfile(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+def _allowed_avatar_hosts() -> tuple[str, ...]:
+    from urllib.parse import urlparse
+
+    from backend.config import settings
+
+    supa = urlparse(settings.SUPABASE_URL or "").hostname
+    return tuple(h for h in (supa, "googleusercontent.com") if h)
+
+
 class UserProfileUpdate(BaseModel):
-    username: Optional[str] = None
+    """Mesmos limites do front (Profile.tsx) — sem isso dava pra mandar 1 MB de
+    bio direto pela API. `avatar_url` só aceita https do nosso Storage ou da
+    foto do Google: qualquer outra URL viraria um "pixel" que vaza o IP de quem
+    vê o perfil (inclusive o admin)."""
+
+    username: Optional[str] = Field(None, min_length=3, max_length=20)
     avatar_url: Optional[HttpUrl] = None
-    bio: Optional[str] = None
+    bio: Optional[str] = Field(None, max_length=280)
+
+    @field_validator("username", "bio", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("avatar_url")
+    @classmethod
+    def _trusted_avatar_host(cls, v):
+        if v is None:
+            return v
+        host = (v.host or "").lower()
+        ok = v.scheme == "https" and any(
+            host == h or host.endswith("." + h) for h in _allowed_avatar_hosts()
+        )
+        if not ok:
+            raise ValueError("avatar_url precisa ser do Storage do ValleyBot ou do Google")
+        return v
 
     model_config = ConfigDict(
         json_schema_extra={

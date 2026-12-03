@@ -67,6 +67,10 @@ donation_limiter = SlidingWindowLimiter(
     settings.DONATION_RATE_LIMIT,
     detail="Muitas cobranças Pix geradas. Tente de novo mais tarde.",
 )
+avatar_limiter = SlidingWindowLimiter(
+    settings.AVATAR_RATE_LIMIT,
+    detail="Muitas trocas de foto. Tente de novo mais tarde.",
+)
 chat_import_limiter = SlidingWindowLimiter(
     settings.CHAT_IMPORT_RATE_LIMIT,
     detail="Muitas conversas importadas. Tente de novo mais tarde.",
@@ -130,4 +134,12 @@ def enforce_chat_import_limit(user_id: str) -> None:
         chat_import_limiter.check(f"chat_import:{user_id}")
     except HTTPException:
         telemetry.record_rate_limited("chat_import", is_guest=False, user_id=user_id)
+        raise
+
+
+def enforce_avatar_limit(user_id: str) -> None:
+    try:
+        avatar_limiter.check(f"avatar:{user_id}")
+    except HTTPException:
+        telemetry.record_rate_limited("avatar", is_guest=False, user_id=user_id)
         raise

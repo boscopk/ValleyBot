@@ -105,6 +105,8 @@ class Settings:
     DONATION_RATE_LIMIT: str = os.getenv("DONATION_RATE_LIMIT", "10/hour")
     # Importar conversa de visitante pra conta (por usuário).
     CHAT_IMPORT_RATE_LIMIT: str = os.getenv("CHAT_IMPORT_RATE_LIMIT", "10/hour")
+    # Troca de foto de perfil (por usuário).
+    AVATAR_RATE_LIMIT: str = os.getenv("AVATAR_RATE_LIMIT", "10/hour")
 
     # --- Doações (Mercado Pago, Pix) ---
     MERCADOPAGO_ACCESS_TOKEN: str | None = os.getenv("MERCADOPAGO_ACCESS_TOKEN")

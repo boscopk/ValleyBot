@@ -97,6 +97,7 @@
           "auth"
         ],
         "summary": "Envia a foto de avatar (multipart)",
+        "description": "PNG, JPEG, WEBP ou GIF de até 5 MB. O tipo é conferido pelo conteúdo do arquivo.",
         "operationId": "upload_avatar_api_v1_auth_avatar_post",
         "requestBody": {
           "content": {
@@ -123,7 +124,13 @@
             "description": "Token ausente ou inválido"
           },
           "400": {
-            "description": "Arquivo não é imagem"
+            "description": "Arquivo não é PNG/JPEG/WEBP/GIF"
+          },
+          "413": {
+            "description": "Imagem maior que 5 MB"
+          },
+          "429": {
+            "description": "Muitas trocas de foto"
           },
           "422": {
             "description": "Validation Error",
@@ -2529,7 +2536,9 @@
           "username": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 3
               },
               {
                 "type": "null"
@@ -2554,7 +2563,8 @@
           "bio": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 280
               },
               {
                 "type": "null"
@@ -2565,6 +2575,7 @@
         },
         "type": "object",
         "title": "UserProfileUpdate",
+        "description": "Mesmos limites do front (Profile.tsx) — sem isso dava pra mandar 1 MB de\nbio direto pela API. `avatar_url` só aceita https do nosso Storage ou da\nfoto do Google: qualquer outra URL viraria um \"pixel\" que vaza o IP de quem\nvê o perfil (inclusive o admin).",
         "example": {
           "bio": "Fazendeiro de primeira viagem.",
           "username": "abby_fan"

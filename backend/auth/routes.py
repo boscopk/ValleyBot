@@ -7,12 +7,14 @@ em /feedback (backend/feedback/routes.py), aberto também a visitante.
 """
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
+from backend.auth.avatar import AvatarTooLarge, read_limited, sniff_image
 from backend.auth.security import get_current_active_user
 from backend.db.supabase import (
     create_user_log,
     update_profile,
     upload_user_avatar,
 )
+from backend.rate_limit import enforce_avatar_limit
 from backend.models import (
     AvatarResponse,
     MeResponse,
@@ -57,19 +59,37 @@ async def update_my_profile(
     "/avatar",
     response_model=AvatarResponse,
     summary="Envia a foto de avatar (multipart)",
-    responses={**_401, status.HTTP_400_BAD_REQUEST: {"description": "Arquivo não é imagem"}},
+    description="PNG, JPEG, WEBP ou GIF de até 5 MB. O tipo é conferido pelo conteúdo do arquivo.",
+    responses={
+        **_401,
+        status.HTTP_400_BAD_REQUEST: {"description": "Arquivo não é PNG/JPEG/WEBP/GIF"},
+        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE: {"description": "Imagem maior que 5 MB"},
+        status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Muitas trocas de foto"},
+    },
 )
 async def upload_avatar(
     file: UploadFile,
     current_user: dict = Depends(get_current_active_user),
 ):
-    if not file.content_type or not file.content_type.startswith("image/"):
+    user_id = current_user["id"]
+    enforce_avatar_limit(user_id)
+    try:
+        content = await read_limited(file)
+    except AvatarTooLarge:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Arquivo deve ser uma imagem"
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Imagem muito grande (máximo de 5 MB)",
+        ) from None
+    kind = sniff_image(content[:16])
+    if not kind:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Envie uma imagem PNG, JPEG, WEBP ou GIF",
         )
-    url = await upload_user_avatar(current_user["id"], file)
+    mime, ext = kind
+    url = await upload_user_avatar(user_id, content, mime, ext)
     if not url:
         raise HTTPException(status_code=500, detail="Erro ao fazer upload do avatar")
-    await update_profile(current_user["id"], {"avatar_url": url})
-    await create_user_log(current_user["id"], "upload_avatar")
+    await update_profile(user_id, {"avatar_url": url})
+    await create_user_log(user_id, "upload_avatar")
     return {"avatar_url": url}
