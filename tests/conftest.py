@@ -90,7 +90,8 @@ def mock_supabase(monkeypatch):
         "backend.auth.routes.update_profile": {"id": "user-123", "username": "novo"},
         "backend.auth.routes.create_user_log": {},
         "backend.auth.routes.upload_user_avatar": "https://cdn/avatar.png",
-        "backend.auth.routes.create_user_feedback": {
+        "backend.feedback.routes.create_user_log": {},
+        "backend.feedback.routes.create_user_feedback": {
             "id": "fb-1", "user_id": "user-123", "type": "bug",
             "content": "algo", "status": "pending",
         },

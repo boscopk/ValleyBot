@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.admin.routes import router as admin_router
 from backend.auth.routes import router as auth_router
 from backend.chat.routes import router as chat_router
+from backend.feedback.routes import router as feedback_router
 from backend.payments.routes import router as donations_router
 from backend.config import settings
 from backend.models import HealthResponse, RootResponse
@@ -14,6 +15,7 @@ TAGS_METADATA = [
     {"name": "chat", "description": "Conversa com o assistente (RAG + LLM). `/send` funciona para visitante e logado."},
     {"name": "auth", "description": "Operações de um usuário já autenticado pelo Supabase Auth (perfil, avatar, feedback)."},
     {"name": "admin", "description": "Rotas restritas a administradores (`is_admin` no perfil)."},
+    {"name": "feedback", "description": "Feedback do app (bug, sugestão, comentário). Visitante e logado podem enviar."},
     {"name": "donations", "description": "Doações via Pix (Mercado Pago). Visitante e logado podem doar."},
 ]
 
@@ -48,6 +50,7 @@ api_v1.include_router(auth_router)
 api_v1.include_router(chat_router)
 api_v1.include_router(admin_router)
 api_v1.include_router(donations_router)
+api_v1.include_router(feedback_router)
 app.include_router(api_v1)
 
 

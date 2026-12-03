@@ -81,7 +81,15 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
 | GET | `/me` | — | `MeResponse` |
 | PUT | `/profile` | `UserProfileUpdate` | perfil atualizado |
 | POST | `/avatar` | multipart `file` (imagem) | `{ avatar_url }` |
-| POST | `/feedback` | `Feedback` (`type`, `content`, `title?`) | `Feedback` (201) |
+
+### Feedback — `/api/v1/feedback` (visitante ou logado)
+
+| Método | Caminho | Auth | Corpo | Resposta |
+|---|---|---|---|---|
+| POST | `/api/v1/feedback` | opcional | `FeedbackCreate` (`type`: bug/feature/general, `content` 10–1000, `title?` ≤80) | `Feedback` (201) |
+
+Sem `Authorization` o feedback fica sem autor (`user_id` nulo) e o rate limit
+(`FEEDBACK_RATE_LIMIT`, padrão `5/hour`) é por IP; logado, por conta.
 
 ### Doações — `/api/v1/donations` (Pix via API de Orders do Mercado Pago, visitante ou logado)
 
