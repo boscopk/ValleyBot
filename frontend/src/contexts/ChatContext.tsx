@@ -22,7 +22,7 @@ import {
   saveGuestChat,
 } from '@/lib/guestChat';
 import { describeError, isAutoRetryable, isRetryable } from '@/lib/errors';
-import { NetworkError } from '@/services/api';
+import { CancelledError, NetworkError } from '@/services/api';
 import { clearPending, loadPending, newClientId, savePending } from '@/lib/pendingMessage';
 
 // Tentativas automáticas antes de a mensagem ficar com "Tentar de novo".
@@ -45,17 +45,24 @@ const SLOW_AFTER_MS = 8000;
 /** O que mostrar enquanto espera a resposta. */
 export type SendPhase = 'idle' | 'waiting' | 'slow' | 'reconnecting' | 'retrying';
 
-/** Espera `ms`, ou até a internet voltar se o navegador está offline. */
-const waitBeforeRetry = (ms: number, offline: boolean) =>
+/** Espera `ms`, ou até a internet voltar se o navegador está offline. Sai
+ * na hora se a pessoa clicar em Parar. */
+const waitBeforeRetry = (ms: number, offline: boolean, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const done = () => {
       clearTimeout(t);
       window.removeEventListener('online', done);
+      signal.removeEventListener('abort', done);
       resolve();
     };
     const t = setTimeout(done, offline ? Math.max(ms, 15000) : ms);
     if (offline) window.addEventListener('online', done);
+    signal.addEventListener('abort', done);
   });
+
+/** Parar (aborto local) ou o back confirmou que foi cancelada (409). */
+const isCancelled = (err: unknown) =>
+  err instanceof CancelledError || (err instanceof ApiError && err.code === 'cancelled');
 
 // Mesmo limite do back (ChatSendRequest.history). Sem cortar, a 11ª pergunta
 // de um visitante voltava 422.
@@ -86,8 +93,12 @@ interface ChatContextValue {
   sendMessage: (text: string) => Promise<void>;
   /** Reenvia uma mensagem que falhou (mesmo client_id: o back não duplica). */
   retryMessage: (clientId: string) => void;
-  /** Tira da tela uma mensagem que falhou. */
+  /** Tira da tela uma mensagem que falhou ou foi cancelada. */
   discardMessage: (clientId: string) => void;
+  /** Botão Parar: interrompe a resposta que está sendo gerada. */
+  cancelSending: () => void;
+  /** Manda de novo uma pergunta cancelada (opcionalmente com texto editado). */
+  resendCancelled: (clientId: string, text?: string) => void;
   startNewChat: () => void;
   activeChatId: string | null;
   isGuest: boolean;
@@ -144,6 +155,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // fila de reenvio automático (por client_id)
   const queueTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const queueTries = useRef(new Map<string, { n: number; since: number }>());
+  // envio em andamento (pro botão Parar)
+  const activeSend = useRef<{ clientId: string; controller: AbortController } | null>(null);
   const deliverRef = useRef<(text: string, clientId: string, retry: boolean) => Promise<void>>();
   // Qual conversa já está carregada na tela ('guest', 'root' = conversa nova,
   // ou o chat_id). O "continuar de onde parou" espera isso pra não reenviar
@@ -346,6 +359,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       messagesRef.current = marked;
       setMessages(marked);
       savePending({ clientId, text, chatId: sendChatId, guest });
+      const controller = new AbortController();
+      activeSend.current = { clientId, controller };
 
       // "Tá demorando" só depois de SLOW_AFTER_MS *desta* tentativa.
       let slowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -371,10 +386,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           try {
             // mesmo clientId em toda tentativa: se uma anterior chegou a ser
             // salva, o back devolve ela em vez de responder de novo
-            res = await apiService.sendMessage(text, sendChatId, history, clientId);
+            res = await apiService.sendMessage(
+              text, sendChatId, history, clientId, controller.signal,
+            );
             break;
           } catch (err) {
-            if (!isAutoRetryable(err)) throw err;
+            if (isCancelled(err) || !isAutoRetryable(err)) throw err;
             let delay: number;
             if (err instanceof NetworkError) {
               delay = NETWORK_RETRY_DELAYS_MS[Math.min(netTries++, NETWORK_RETRY_DELAYS_MS.length - 1)];
@@ -386,7 +403,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               setSendPhase('retrying');
             }
             clearTimeout(slowTimer);
-            await waitBeforeRetry(delay, err instanceof NetworkError && err.kind === 'offline');
+            await waitBeforeRetry(
+              delay, err instanceof NetworkError && err.kind === 'offline', controller.signal,
+            );
+            if (controller.signal.aborted) throw new CancelledError();
           }
         }
         if (!res) return;
@@ -415,6 +435,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           }
         }
       } catch (err) {
+        if (isCancelled(err)) {
+          // Parar: não é erro. A pergunta fica marcada, com Reenviar/Editar/Descartar.
+          clearPending(clientId);
+          dequeue(clientId);
+          const next = messagesRef.current.map((m) =>
+            m.client_id === clientId
+              ? { ...m, status: 'cancelled' as const, error: undefined, nextRetryAt: undefined }
+              : m,
+          );
+          messagesRef.current = next;
+          setMessages(next);
+          return;
+        }
         const canRetry = isRetryable(err);
         // erro definitivo (ex.: mensagem inválida): não adianta reenviar depois
         if (!canRetry) clearPending(clientId);
@@ -428,14 +461,46 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setMessages(failed);
       } finally {
         clearTimeout(slowTimer);
+        if (activeSend.current?.clientId === clientId) activeSend.current = null;
         sendingRef.current = false;
         setIsSending(false);
         setSendPhase('idle');
       }
     },
-    [isAuthenticated, navigate, queryClient, enqueueRetry],
+    [isAuthenticated, navigate, queryClient, enqueueRetry, dequeue],
   );
   deliverRef.current = deliver;
+
+  const cancelSending = useCallback(() => {
+    const active = activeSend.current;
+    if (!active) return;
+    active.controller.abort();
+    // Avisa o back (pra parar a IA e não salvar). Se falhar, tenta mais uma vez;
+    // no pior caso a resposta fica salva no histórico — nada quebra.
+    const tell = (attempt: number) =>
+      apiService.cancelSend(active.clientId).catch(() => {
+        if (attempt < 2) setTimeout(() => void tell(attempt + 1), 3000);
+      });
+    void tell(1);
+  }, []);
+
+  const resendCancelled = useCallback(
+    (clientId: string, text?: string) => {
+      if (sendingRef.current) return;
+      const msg = messagesRef.current.find((m) => m.client_id === clientId);
+      const content = (text ?? msg?.content ?? '').trim();
+      if (!msg || !content) return;
+      // client_id novo: o antigo ficou marcado como cancelado no back
+      const fresh = newClientId();
+      const next = messagesRef.current.map((m) =>
+        m.client_id === clientId ? { ...m, client_id: fresh, content } : m,
+      );
+      messagesRef.current = next;
+      setMessages(next);
+      void deliver(content, fresh, true);
+    },
+    [deliver],
+  );
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -520,6 +585,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       sendMessage,
       retryMessage,
       discardMessage,
+      cancelSending,
+      resendCancelled,
       startNewChat,
       activeChatId: chatId,
       isGuest: !isAuthenticated,
@@ -532,6 +599,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       sendMessage,
       retryMessage,
       discardMessage,
+      cancelSending,
+      resendCancelled,
       startNewChat,
       chatId,
       isAuthenticated,

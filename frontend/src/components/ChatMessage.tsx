@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
-import { AlertCircle, RotateCw, User, X } from "lucide-react";
+import { AlertCircle, Ban, Pencil, RotateCw, Send, User, X } from "lucide-react";
 
 interface ChatMessageProps {
   message: string;
@@ -19,7 +19,26 @@ interface ChatMessageProps {
   onDiscard?: () => void;
   /** Bloqueia "Tentar de novo" enquanto outra mensagem está sendo enviada. */
   retryDisabled?: boolean;
+  /** Pergunta que a pessoa parou antes da resposta: Reenviar / Editar / Descartar. */
+  cancelled?: boolean;
+  /** Reenvia; com `text`, reenvia a versão editada. */
+  onResend?: (text?: string) => void;
 }
+
+// Tabela larga rola de lado dentro da bolha em vez de empurrar a bolha pra
+// fora da tela (no celular uma tabela de 4 colunas já não cabe).
+const markdownComponents: Components = {
+  table: ({ node: _node, ...props }) => (
+    <div className="-mx-1 my-2 overflow-x-auto px-1">
+      <table {...props} className="my-0 min-w-full" />
+    </div>
+  ),
+};
+
+const actionBtn =
+  "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 sm:px-2.5 sm:py-1 text-xs font-medium transition-smooth disabled:opacity-50";
+const primaryBtn = cn(actionBtn, "bg-primary text-primary-foreground hover:brightness-110");
+const ghostBtn = cn(actionBtn, "font-normal text-muted-foreground hover:bg-muted hover:text-foreground");
 
 // Classes do @tailwindcss/typography ajustadas pro tamanho de uma bolha de
 // chat: espaçamento mais compacto e cor sempre herdada da bolha (light/dark),
@@ -57,7 +76,23 @@ export function ChatMessage({
   onRetry,
   onDiscard,
   retryDisabled,
+  cancelled,
+  onResend,
 }: ChatMessageProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(message);
+
+  const startEdit = () => {
+    setDraft(message);
+    setEditing(true);
+  };
+  const submitEdit = () => {
+    const text = draft.trim();
+    if (!text || retryDisabled) return;
+    setEditing(false);
+    onResend?.(text);
+  };
+
   return (
     <div
       className={cn(
@@ -78,25 +113,100 @@ export function ChatMessage({
         )}
       </div>
 
-      <div className={cn("flex flex-col max-w-[80%]", isUser ? "items-end" : "items-start")}>
+      <div
+        className={cn(
+          "flex flex-col min-w-0",
+          // editando: ocupa a largura toda (no celular 80% fica apertado pra digitar)
+          editing ? "flex-1" : "max-w-[85%] sm:max-w-[80%]",
+          isUser ? "items-end" : "items-start",
+        )}
+      >
+        {editing ? (
+          <div className="w-full rounded-2xl border-2 border-primary/40 bg-card p-2 shadow-soft">
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submitEdit();
+                } else if (e.key === "Escape") {
+                  setEditing(false);
+                }
+              }}
+              autoFocus
+              rows={Math.min(6, Math.max(2, draft.split("\n").length))}
+              maxLength={2000}
+              aria-label="Editar pergunta"
+              className="w-full resize-none rounded-xl bg-transparent px-2 py-1.5 text-base sm:text-sm leading-relaxed outline-none"
+            />
+            <div className="mt-1 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setEditing(false)} className={ghostBtn}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={submitEdit}
+                disabled={!draft.trim() || retryDisabled}
+                className={primaryBtn}
+              >
+                <Send className="h-3 w-3" />
+                Enviar
+              </button>
+            </div>
+          </div>
+        ) : (
         <div
           className={cn(
-            "rounded-2xl px-4 py-3 shadow-soft transition-smooth",
+            "max-w-full min-w-0 rounded-2xl px-4 py-3 shadow-soft transition-smooth",
             isUser
               ? "bg-chat-user text-chat-user-foreground rounded-br-md"
               : "bg-chat-bot text-chat-bot-foreground rounded-bl-md border-wood-bevel",
             sending && "opacity-70",
             failed && "opacity-60 ring-2 ring-destructive/50",
+            cancelled && "opacity-60",
           )}
         >
           {isUser ? (
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{message}</p>
           ) : (
             <div className={markdownClasses}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{message}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                {message}
+              </ReactMarkdown>
             </div>
           )}
         </div>
+        )}
+
+        {cancelled && !editing && (
+          <div className="mt-2 flex max-w-full flex-col items-end gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-right">
+            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+              <Ban className="mt-px h-3.5 w-3.5 shrink-0" />
+              <span>Você parou esta resposta.</span>
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              {onResend && (
+                <button type="button" onClick={() => onResend()} disabled={retryDisabled} className={primaryBtn}>
+                  <RotateCw className="h-3 w-3" />
+                  Reenviar
+                </button>
+              )}
+              {onResend && (
+                <button type="button" onClick={startEdit} className={ghostBtn}>
+                  <Pencil className="h-3 w-3" />
+                  Editar
+                </button>
+              )}
+              {onDiscard && (
+                <button type="button" onClick={onDiscard} className={ghostBtn}>
+                  <X className="h-3 w-3" />
+                  Descartar
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {failed && (
           <div
@@ -106,28 +216,28 @@ export function ChatMessage({
             <p className="flex items-start gap-1.5 text-xs text-destructive">
               <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
               <span>
-                Não enviada. {failed.error}
+                Não enviada.{" "}
+                {failed.nextRetryAt
+                  ? // a contagem já diz quando tenta de novo; tira o "tente de novo" do back
+                    failed.error.replace(/\s*Tente de novo[^.]*\.\s*$/, "")
+                  : failed.error}
                 {failed.nextRetryAt && <RetryCountdown at={failed.nextRetryAt} />}
               </span>
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               {failed.retryable && onRetry && (
                 <button
                   type="button"
                   onClick={onRetry}
                   disabled={retryDisabled}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-smooth hover:brightness-110 disabled:opacity-50"
+                  className={primaryBtn}
                 >
                   <RotateCw className="h-3 w-3" />
                   {failed.nextRetryAt ? "Tentar agora" : "Tentar de novo"}
                 </button>
               )}
               {onDiscard && (
-                <button
-                  type="button"
-                  onClick={onDiscard}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground"
-                >
+                <button type="button" onClick={onDiscard} className={ghostBtn}>
                   <X className="h-3 w-3" />
                   Descartar
                 </button>
@@ -136,7 +246,7 @@ export function ChatMessage({
           </div>
         )}
 
-        {timestamp && !failed && (
+        {timestamp && !failed && !cancelled && !editing && (
           <span className="text-xs text-muted-foreground mt-1 px-1">
             {timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
