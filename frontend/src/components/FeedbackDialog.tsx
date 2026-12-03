@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -43,7 +43,12 @@ const TYPE_LABELS: Record<Values["type"], string> = {
   general: "Comentário geral",
 };
 
-export function FeedbackDialog() {
+interface FeedbackDialogProps {
+  /** Botão que abre o diálogo. Padrão: botão "Enviar feedback". */
+  trigger?: ReactNode;
+}
+
+export function FeedbackDialog({ trigger }: FeedbackDialogProps) {
   const [open, setOpen] = useState(false);
   const sendFeedback = useSendFeedback();
 
@@ -73,10 +78,12 @@ export function FeedbackDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2 rounded-xl border-wood-dark/40">
-          <MessageSquareHeart className="h-4 w-4" />
-          Enviar feedback
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" className="gap-2 rounded-xl border-wood-dark/40">
+            <MessageSquareHeart className="h-4 w-4" />
+            Enviar feedback
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="border-wood-bevel">
         <DialogHeader>
