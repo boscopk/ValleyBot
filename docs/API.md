@@ -46,6 +46,7 @@ Todo erro sai no mesmo formato (`backend/errors.py`):
 |---|---|---|---|
 | 400 | `invalid_input` | não | entrada inválida detectada pela rota |
 | 401 / 403 / 404 | `unauthorized` / `forbidden` / `not_found` | não | |
+| 409 | `cancelled` | não | a pessoa clicou em Parar (`/chat/cancel`) |
 | 413 | `too_large` | não | corpo acima do limite |
 | 422 | `invalid_input` | não | validação; `detail` é a 1ª mensagem em PT-BR ("Mensagem: pode ter no máximo 2000 caracteres") e `errors` traz a lista `[{field, message}]` |
 | 429 | `rate_limited` | sim | rate limit; header `Retry-After: <segundos>` |
@@ -72,6 +73,7 @@ Nenhum erro devolve stack trace ou texto em inglês.
 | Método | Caminho | Auth | Corpo | Resposta |
 |---|---|---|---|---|
 | POST | `/send` | opcional | `ChatSendRequest` | `ChatSendResponse` |
+| POST | `/cancel` | opcional | `{ client_id }` | 204 |
 | POST | `/import` | obrigatória | `ChatImportRequest` | 201 `ChatImportResponse` |
 | GET | `/history` | obrigatória | — | `ChatHistory[]` |
 | GET | `/messages/{chat_id}` | obrigatória | — | `Message[]` |
@@ -100,6 +102,15 @@ Nenhum erro devolve stack trace ou texto em inglês.
 // response
 { "response": "A Abigail adora Ametista, ...", "chat_id": "…uuid…", "guest": false }
 ```
+
+**`POST /api/v1/chat/cancel`** — botão "Parar" do chat. Recebe o mesmo
+`client_id` do `/chat/send`: interrompe a geração em andamento (para de gastar
+IA), descarta a resposta se ela ficar pronta depois e, se já tinha sido salva,
+apaga a pergunta e a resposta (e a conversa, se ficar vazia). O `/chat/send`
+correspondente responde `409 cancelled`. Visitante ou logado; a marcação é por
+(conta, client_id), então ninguém cancela a mensagem de outra pessoa. Fica em
+memória do processo por 10 min (o Render roda uma instância; com várias,
+teria que ir pro banco). Idempotente.
 
 **`POST /api/v1/chat/import`** — salva na conta a conversa feita como visitante.
 O front guarda a conversa do visitante no navegador e chama isto logo depois do

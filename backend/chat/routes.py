@@ -1,7 +1,7 @@
 import time
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response, status
 
 from backend import telemetry
 from backend.auth.security import (
@@ -18,6 +18,7 @@ from backend.db.supabase import (
     create_messages_bulk,
     create_user_log,
     delete_chat,
+    delete_exchange_by_client_id,
     get_chat_by_import_id,
     get_exchange_by_client_id,
     get_chat_messages,
@@ -27,6 +28,7 @@ from backend.db.supabase import (
     update_user_stats,
 )
 from backend.models import (
+    ChatCancelRequest,
     ChatHistory,
     ChatImportRequest,
     ChatImportResponse,
@@ -41,6 +43,8 @@ from backend.rate_limit import (
     enforce_chat_import_limit,
     enforce_guest_chat_limit,
 )
+
+from backend.chat.cancel import SendCancelled, is_cancelled, mark_cancelled, run_cancellable
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -103,7 +107,10 @@ async def send_message(
     if not current_user:
         enforce_guest_chat_limit(request)
         guest_history = [t.model_dump() for t in payload.history] if payload.history else None
-        assistant_response = await _answer(message, guest_history, is_guest=True, user_id=None)
+        guest_cid = str(payload.client_id) if payload.client_id else None
+        assistant_response = await run_cancellable(
+            None, guest_cid, _answer(message, guest_history, is_guest=True, user_id=None)
+        )
         return {"response": assistant_response, "chat_id": None, "guest": True}
 
     # 2) Usuário autenticado
@@ -132,11 +139,16 @@ async def send_message(
         db_history = [{"role": m["role"], "content": m["content"]} for m in prior]
 
     # Se o LLM falhar, AnswerUnavailable (503) sobe daqui e NADA é gravado.
-    assistant_response = await _answer(message, db_history, is_guest=False, user_id=user_id)
+    # "Parar" (POST /chat/cancel) interrompe aqui e responde 409, sem salvar nada.
+    assistant_response = await run_cancellable(
+        user_id, client_id, _answer(message, db_history, is_guest=False, user_id=user_id)
+    )
 
     if is_new_chat:
         # Só agora (depois da resposta) dá pra resumir a troca num título curto.
         title = await generate_chat_title(message, assistant_response)
+        if is_cancelled(user_id, client_id):
+            raise SendCancelled()
         new_chat = await create_chat(
             user_id=user_id, title=title, season="spring", day=1, last_message=message
         )
@@ -166,6 +178,11 @@ async def send_message(
         if is_new_chat:
             await delete_chat(chat_id)
         raise db_error("salvar a mensagem")
+    # O "Parar" chegou enquanto salvava: desfaz (o /cancel pode ter rodado
+    # antes do INSERT e não achado nada pra apagar).
+    if is_cancelled(user_id, client_id):
+        await delete_exchange_by_client_id(user_id, client_id)
+        raise SendCancelled()
 
     if is_new_chat:
         await update_user_stats(user_id, increment_sessions=1)
@@ -175,6 +192,34 @@ async def send_message(
     await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
 
     return {"response": assistant_response, "chat_id": chat_id, "guest": False}
+
+
+@router.post(
+    "/cancel",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Cancela o envio de uma mensagem (botão Parar)",
+    description=(
+        "Interrompe a geração da resposta da mensagem com esse `client_id` e garante "
+        "que ela não fique no histórico: se ainda está gerando, para; se ficar pronta "
+        "depois, é descartada; se já tinha sido salva, a pergunta e a resposta são "
+        "apagadas (e a conversa também, se ficar vazia). O `/chat/send` correspondente "
+        "responde `409 cancelled`. Visitante ou logado; só cancela mensagens da própria "
+        "pessoa. Idempotente."
+    ),
+)
+async def cancel_send(
+    payload: ChatCancelRequest,
+    current_user: Optional[dict] = Depends(get_current_active_user_optional),
+):
+    user_id = current_user["id"] if current_user else None
+    client_id = str(payload.client_id)
+    mark_cancelled(user_id, client_id)
+    if user_id:
+        try:
+            await delete_exchange_by_client_id(user_id, client_id)
+        except Exception:  # noqa: BLE001
+            raise db_error("cancelar a mensagem") from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

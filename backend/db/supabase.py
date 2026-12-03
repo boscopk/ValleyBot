@@ -334,6 +334,50 @@ async def get_exchange_by_client_id(user_id: str, client_id: str) -> Optional[di
         return None
 
 
+async def delete_exchange_by_client_id(user_id: str, client_id: str) -> Optional[str]:
+    """Apaga a troca (pergunta com esse client_id + a resposta logo depois) —
+    usado quando o "Parar" chega depois de a resposta já ter sido salva. Se a
+    conversa ficar vazia, apaga ela também. Devolve o chat_id afetado (ou None
+    se não havia nada salvo)."""
+
+    def _do():
+        db = get_supabase()
+        q = (
+            db.table("messages").select("id,chat_id,timestamp")
+            .eq("user_id", user_id).eq("client_id", client_id).limit(1).execute()
+        )
+        if not q.data:
+            return None
+        asked = q.data[0]
+        chat_id = asked["chat_id"]
+        a = (
+            db.table("messages").select("id")
+            .eq("chat_id", chat_id).eq("role", "assistant")
+            .gt("timestamp", asked["timestamp"])
+            .order("timestamp", desc=False).limit(1).execute()
+        )
+        ids = [asked["id"]] + [r["id"] for r in (a.data or [])]
+        db.table("messages").delete().in_("id", ids).eq("user_id", user_id).execute()
+        rest = (
+            db.table("messages").select("content,role")
+            .eq("chat_id", chat_id).order("timestamp", desc=True).execute()
+        ).data or []
+        if not rest:
+            db.table("chat_history").delete().eq("id", chat_id).eq("user_id", user_id).execute()
+        else:
+            last_q = next((r["content"] for r in rest if r["role"] == "user"), rest[0]["content"])
+            db.table("chat_history").update(
+                {"last_message": last_q, "updated_at": _now()}
+            ).eq("id", chat_id).eq("user_id", user_id).execute()
+        return chat_id
+
+    try:
+        return await asyncio.to_thread(_do)
+    except Exception as e:  # noqa: BLE001
+        print(f"[supabase] delete_exchange_by_client_id: {e}")
+        raise
+
+
 async def get_chat_messages(chat_id):
     def _do():
         res = (

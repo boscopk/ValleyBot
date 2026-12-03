@@ -200,6 +200,46 @@
         ]
       }
     },
+    "/api/v1/chat/cancel": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Cancela o envio de uma mensagem (botão Parar)",
+        "description": "Interrompe a geração da resposta da mensagem com esse `client_id` e garante que ela não fique no histórico: se ainda está gerando, para; se ficar pronta depois, é descartada; se já tinha sido salva, a pergunta e a resposta são apagadas (e a conversa também, se ficar vazia). O `/chat/send` correspondente responde `409 cancelled`. Visitante ou logado; só cancela mensagens da própria pessoa. Idempotente.",
+        "operationId": "cancel_send_api_v1_chat_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/chat/import": {
       "post": {
         "tags": [
@@ -1405,6 +1445,21 @@
           "file"
         ],
         "title": "Body_upload_avatar_api_v1_auth_avatar_post"
+      },
+      "ChatCancelRequest": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Id",
+            "description": "O mesmo `client_id` enviado no `/chat/send`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id"
+        ],
+        "title": "ChatCancelRequest"
       },
       "ChatHistory": {
         "properties": {

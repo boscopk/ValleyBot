@@ -43,7 +43,8 @@ export interface Message {
   client_id?: string | null;
   // ---- só no front (não vêm do back) ----
   /** `sending`: aguardando resposta; `failed`: não foi entregue. */
-  status?: 'sending' | 'failed';
+  /** Só no front: `cancelled` = a pessoa clicou em Parar antes da resposta. */
+  status?: 'sending' | 'failed' | 'cancelled';
   /** Motivo da falha, já em PT-BR, quando `status === 'failed'`. */
   error?: string;
   /** Tentar de novo pode funcionar? (decide se mostra o botão). */
@@ -253,6 +254,14 @@ export class ApiError extends Error {
   }
 }
 
+/** A pessoa clicou em "Parar": não é erro, não mostra mensagem de falha. */
+export class CancelledError extends Error {
+  constructor() {
+    super('Cancelada');
+    this.name = 'CancelledError';
+  }
+}
+
 /**
  * A requisição nem chegou a ter resposta do servidor.
  * - `offline`: o aparelho está sem internet;
@@ -282,17 +291,23 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, body, retryAfter ? Number(retryAfter) : undefined);
 }
 
-/** fetch com timeout e erro de rede classificado. */
+/** fetch com timeout e erro de rede classificado. `signal` (opcional) é o
+ * "Parar" de quem chamou: abortar por ele vira CancelledError, não falha. */
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<Response> {
+  if (signal?.aborted) throw new CancelledError();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onCancel = () => controller.abort();
+  signal?.addEventListener('abort', onCancel);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (e) {
+    if (signal?.aborted) throw new CancelledError();
     if (controller.signal.aborted) throw new NetworkError('timeout');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new NetworkError('offline');
@@ -300,6 +315,7 @@ async function fetchWithTimeout(
     throw new NetworkError('unreachable');
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onCancel);
   }
 }
 
@@ -326,6 +342,7 @@ class ApiService {
     path: string,
     init: RequestInit = {},
     timeoutMs = DEFAULT_TIMEOUT_MS,
+    signal?: AbortSignal,
   ): Promise<T> {
     const response = await fetchWithTimeout(
       `${this.baseUrl}${path}`,
@@ -338,6 +355,7 @@ class ApiService {
         },
       },
       timeoutMs,
+      signal,
     );
 
     if (!response.ok) throw await toApiError(response);
@@ -407,6 +425,7 @@ class ApiService {
     chatId?: string | null,
     history?: ChatHistoryTurn[] | null,
     clientId?: string,
+    signal?: AbortSignal,
   ): Promise<SendMessageResponse> {
     return this.request<SendMessageResponse>(
       '/chat/send',
@@ -420,7 +439,21 @@ class ApiService {
         }),
       },
       SEND_TIMEOUT_MS,
+      signal,
     );
+  }
+
+  /**
+   * POST /chat/cancel — avisa o back que a pessoa clicou em "Parar": ele
+   * interrompe a geração e não deixa a resposta no histórico (ou apaga, se já
+   * tinha salvo). `keepalive` pra sair mesmo se a página fechar em seguida.
+   */
+  async cancelSend(clientId: string): Promise<void> {
+    await this.request<void>('/chat/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ client_id: clientId }),
+      keepalive: true,
+    });
   }
 
   /**

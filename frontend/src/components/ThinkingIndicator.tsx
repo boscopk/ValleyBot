@@ -32,15 +32,15 @@ interface ThinkingIndicatorProps {
 const STATUS: Record<'slow' | 'reconnecting' | 'retrying', Step> = {
   slow: {
     icon: Hourglass,
-    text: "Tá demorando mais que o normal — o servidor pode estar acordando, já já responde...",
+    text: "Demorando mais que o normal — o servidor pode estar acordando...",
   },
   reconnecting: {
     icon: WifiOff,
-    text: "Sem conexão com o servidor (pode estar reiniciando), tentando de novo...",
+    text: "Sem conexão com o servidor, tentando de novo...",
   },
   retrying: {
     icon: RefreshCw,
-    text: "Deu um problema temporário do nosso lado (IA ou banco), tentando de novo...",
+    text: "Problema temporário do nosso lado, tentando de novo...",
   },
 };
 
@@ -80,11 +80,17 @@ export function ThinkingIndicator({ avatarSrc, phase = 'waiting' }: ThinkingIndi
         />
       </div>
       <div className="bg-chat-bot text-chat-bot-foreground rounded-2xl rounded-bl-md px-4 py-3 shadow-soft border-wood-bevel">
-        <span key={status ? phase : step} className="inline-flex items-center gap-1.5">
-          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground animate-in fade-in zoom-in duration-300" />
-          <span className="animate-in fade-in slide-in-from-bottom-1 duration-300 inline-block bg-clip-text text-sm text-transparent [background-size:200%_100%] animate-shimmer bg-gradient-to-r from-muted-foreground via-foreground to-muted-foreground">
-            {text}
-          </span>
+        <span key={status ? phase : step} className="inline-flex items-start gap-1.5">
+          <Icon className="mt-[3px] h-3.5 w-3.5 shrink-0 text-muted-foreground animate-in fade-in zoom-in duration-300" />
+          {status ? (
+            // aviso de status: texto normal — o brilho (bg-clip-text) some
+            // quando a frase quebra em 2 linhas, o que acontece no celular
+            <span className="animate-in fade-in duration-300 text-sm text-foreground/80">{text}</span>
+          ) : (
+            <span className="animate-in fade-in slide-in-from-bottom-1 duration-300 inline-block bg-clip-text text-sm text-transparent [background-size:200%_100%] animate-shimmer bg-gradient-to-r from-muted-foreground via-foreground to-muted-foreground">
+              {text}
+            </span>
+          )}
         </span>
       </div>
     </div>

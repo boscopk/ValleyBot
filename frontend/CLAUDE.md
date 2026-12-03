@@ -41,6 +41,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 | Método | Caminho | Auth | Notas |
 |---|---|---|---|
 | POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history?, client_id? }` (idempotente por `client_id`) → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
+| POST | `/api/v1/chat/cancel` | opcional | `{ client_id }` → 204. Botão Parar: back interrompe a IA e não deixa a resposta no histórico; o `/send` dele volta `409 cancelled`. |
 | POST | `/api/v1/chat/import` | sim | `{ import_id (uuid), messages: [{role, content}] }` (2–40), idempotente por `import_id` → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
 | GET | `/api/v1/chat/history` | sim | `ChatHistory[]` (tem `season`, `day`, `last_message`, `updated_at`) |
 | GET | `/api/v1/chat/messages/{chat_id}` | sim | `Message[]` — campo de data é **`timestamp`** (não `created_at`) |
@@ -144,6 +145,19 @@ Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
   recarregar no meio, o `ChatContext` reenvia com o mesmo `client_id` — o back
   devolve a resposta salva se já tinha respondido, sem duplicar.
 - `ping()` no `/health` ao abrir o app pra acordar o Render (plano free).
+
+### Parar / escrever enquanto espera / celular (2026-12-03)
+- `ChatInput` nunca fica desabilitado: dá pra escrever a próxima enquanto a IA
+  responde (Enter só envia depois). Durante a resposta o botão vira **Parar**
+  → `ChatContext.cancelSending` (aborta o fetch via `AbortController` →
+  `CancelledError`, e chama `POST /chat/cancel`).
+- Pergunta parada fica na tela com status `cancelled`: **Reenviar**, **Editar**
+  (edição inline na própria bolha) e **Descartar** (`resendCancelled` usa
+  `client_id` novo — o antigo ficou marcado como cancelado no back).
+- Celular: inputs com 16px (`text-base`, senão o iPhone dá zoom), botões com
+  área de toque maior, tabela do Markdown rola de lado dentro da bolha,
+  diálogos com margem e rolagem própria, aviso de status sem o brilho
+  (`bg-clip-text` some quando quebra linha). Conferido em 390×844.
 
 ## Rodando o back-end localmente (para testar o front)
 

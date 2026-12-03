@@ -133,6 +133,10 @@ class ChatTurn(BaseModel):
     content: str = Field(..., min_length=1, max_length=2000)
 
 
+class ChatCancelRequest(BaseModel):
+    client_id: UUID = Field(..., description="O mesmo `client_id` enviado no `/chat/send`.")
+
+
 class ChatSendRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="Mensagem do usuário.")
     chat_id: Optional[str] = Field(
