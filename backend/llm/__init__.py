@@ -7,6 +7,7 @@ de fallback antes de desistir.
 """
 from __future__ import annotations
 
+import asyncio
 from functools import lru_cache
 
 from backend.config import settings
@@ -38,6 +39,25 @@ def _build(provider: str) -> LLMProvider:
     return AnthropicProvider()
 
 
+class _TimeoutLLM(LLMProvider):
+    """Corta o provedor depois de LLM_TIMEOUT_SECONDS (vira LLMError → fallback)."""
+
+    def __init__(self, inner: LLMProvider) -> None:
+        self._inner = inner
+        self.name = inner.name
+        self.model = inner.model
+
+    async def complete(self, **kwargs) -> str:
+        try:
+            return await asyncio.wait_for(
+                self._inner.complete(**kwargs), timeout=settings.LLM_TIMEOUT_SECONDS
+            )
+        except asyncio.TimeoutError as e:
+            raise LLMError(
+                f"{self._inner.name} não respondeu em {settings.LLM_TIMEOUT_SECONDS:.0f}s"
+            ) from e
+
+
 class _FallbackLLM(LLMProvider):
     """Tenta `primary`; se falhar, tenta `fallback` antes de propagar o erro."""
 
@@ -63,14 +83,14 @@ class _FallbackLLM(LLMProvider):
 
 @lru_cache
 def get_llm() -> LLMProvider:
-    primary = _build(settings.LLM_PROVIDER)
+    primary = _TimeoutLLM(_build(settings.LLM_PROVIDER))
 
     fallback_name = settings.LLM_FALLBACK_PROVIDER
     if not fallback_name or fallback_name == settings.LLM_PROVIDER:
         return primary
 
     try:
-        fallback = _build(fallback_name)
+        fallback = _TimeoutLLM(_build(fallback_name))
     except LLMError as e:
         print(f"[llm] fallback {fallback_name!r} indisponível ({e}); seguindo só com {primary.name}.")
         return primary

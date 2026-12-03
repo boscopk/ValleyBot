@@ -70,7 +70,10 @@ class BodyLimitMiddleware:
 
 async def _reject(send, limit: int, status: int = 413, msg: str | None = None):
     detail = msg or f"Requisição grande demais (máximo de {limit // (1024 * 1024)} MB)"
-    body = json.dumps({"detail": detail}, ensure_ascii=False).encode()
+    code = "too_large" if status == 413 else "invalid_input"
+    body = json.dumps(
+        {"detail": detail, "code": code, "retryable": False}, ensure_ascii=False
+    ).encode()
     await send({
         "type": "http.response.start",
         "status": status,

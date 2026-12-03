@@ -63,6 +63,9 @@ def mock_llm(monkeypatch):
     """Neutraliza LLM e RAG no pipeline de chat."""
 
     class _FakeLLM:
+        name = "fake"
+        model = "fake-model"
+
         async def complete(self, **_kw):
             return "Resposta de teste do ValleyBot."
 
@@ -76,7 +79,8 @@ def mock_supabase(monkeypatch):
     um item específico via `stubs["nome"].return_value = ...`."""
     defaults = {
         "backend.chat.routes.create_chat": {"id": "chat-1"},
-        "backend.chat.routes.create_message": {"id": "msg-1"},
+        "backend.chat.routes.insert_messages": "ok",
+        "backend.chat.routes.get_exchange_by_client_id": None,
         "backend.chat.routes.get_chat_messages": [],
         "backend.chat.routes.get_chat_by_import_id": None,
         "backend.chat.routes.create_imported_chat": ("created", {"id": "chat-1", "title": "Presentes da Abigail"}),

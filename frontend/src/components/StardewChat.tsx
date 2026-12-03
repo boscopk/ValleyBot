@@ -12,8 +12,17 @@ import junimoDefault from "@/assets/junimo.png";
 import { junimoForChat } from "@/lib/junimoVariants";
 
 export function StardewChat() {
-  const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId } =
-    useChat();
+  const {
+    messages,
+    isLoadingChat,
+    isSending,
+    sendPhase,
+    sendMessage,
+    retryMessage,
+    discardMessage,
+    isGuest,
+    activeChatId,
+  } = useChat();
   const { openAuth } = useAuthDialog();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const assistantAvatar = activeChatId ? junimoForChat(activeChatId) : junimoDefault;
@@ -81,10 +90,27 @@ export function StardewChat() {
                     isUser={message.role === "user"}
                     timestamp={new Date(message.timestamp)}
                     assistantAvatar={assistantAvatar}
+                    sending={message.status === "sending"}
+                    failed={
+                      message.status === "failed"
+                        ? {
+                            error: message.error ?? "",
+                            retryable: !!message.retryable,
+                            nextRetryAt: message.nextRetryAt,
+                          }
+                        : undefined
+                    }
+                    onRetry={
+                      message.client_id ? () => retryMessage(message.client_id!) : undefined
+                    }
+                    onDiscard={
+                      message.client_id ? () => discardMessage(message.client_id!) : undefined
+                    }
+                    retryDisabled={isSending}
                   />
                 ))}
 
-                {isSending && <ThinkingIndicator avatarSrc={assistantAvatar} />}
+                {isSending && <ThinkingIndicator avatarSrc={assistantAvatar} phase={sendPhase} />}
               </>
             )}
           </div>

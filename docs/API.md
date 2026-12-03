@@ -31,14 +31,32 @@ do login, `is_admin = true` no perfil (senão `403`).
 
 ## Erros
 
-Formato padrão do FastAPI:
+Todo erro sai no mesmo formato (`backend/errors.py`):
 
-```json
-{ "detail": "mensagem legível" }
+```jsonc
+{
+  "detail": "Mensagem em PT-BR, pronta pra mostrar ao usuário",
+  "code": "llm_unavailable",   // estável: o front decide o que fazer por ele
+  "retryable": true,           // tentar de novo pode dar certo?
+  "error_id": "A1B2C3D4"       // só em erro inesperado (500): o log tem o traceback com o mesmo id
+}
 ```
 
-Erros de validação de corpo vêm como `422` com `detail` sendo uma lista de campos.
-O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
+| Status | `code` | `retryable` | Quando |
+|---|---|---|---|
+| 400 | `invalid_input` | não | entrada inválida detectada pela rota |
+| 401 / 403 / 404 | `unauthorized` / `forbidden` / `not_found` | não | |
+| 413 | `too_large` | não | corpo acima do limite |
+| 422 | `invalid_input` | não | validação; `detail` é a 1ª mensagem em PT-BR ("Mensagem: pode ter no máximo 2000 caracteres") e `errors` traz a lista `[{field, message}]` |
+| 429 | `rate_limited` | sim | rate limit; header `Retry-After: <segundos>` |
+| 500 | `internal` | sim | exceção não tratada; vem com `error_id` |
+| 502 | `upstream_error` | sim | serviço externo (Mercado Pago) falhou |
+| 503 | `llm_unavailable` | sim | os dois provedores de IA falharam ou estouraram `LLM_TIMEOUT_SECONDS` (padrão 25s cada) |
+| 503 | `db_unavailable` | sim | Supabase não respondeu |
+
+Erros sempre saem com os headers de CORS (o `ErrorBoundaryMiddleware` fica por
+dentro do CORS), então o front enxerga o status real em vez de "falha de rede".
+Nenhum erro devolve stack trace ou texto em inglês.
 
 ## Endpoints
 
@@ -66,11 +84,19 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
   rate limit por IP (`GUEST_RATE_LIMIT`, padrão `20/hour`). O front pode enviar
   `history` (`[{role, content}]`) para dar contexto.
 - **Logado**: cria um chat novo (ou usa `chat_id`), salva as mensagens e as
-  estatísticas; o histórico vem do banco.
+  estatísticas; o histórico vem do banco. Pergunta e resposta são gravadas
+  juntas, só depois que a resposta existe (nunca fica pergunta órfã).
+- **Idempotente por `client_id`** (uuid opcional gerado pelo front por
+  mensagem): se a mesma mensagem chegar de novo (retry depois de queda de rede,
+  reload no meio, servidor reiniciado), o back devolve a resposta já salva sem
+  chamar o LLM nem gastar rate limit — índice único `(user_id, client_id)` em
+  `messages` (migration `0009_messages_client_id.sql`).
+- Se a IA falhar, responde `503 llm_unavailable` (não salva nada); antes
+  devolvia um "Desculpe..." como se fosse resposta.
 
 ```jsonc
 // request
-{ "message": "Quais os melhores presentes pra Abigail?", "chat_id": null, "history": null }
+{ "message": "Quais os melhores presentes pra Abigail?", "chat_id": null, "history": null, "client_id": "…uuid…" }
 // response
 { "response": "A Abigail adora Ametista, ...", "chat_id": "…uuid…", "guest": false }
 ```

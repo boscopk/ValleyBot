@@ -39,6 +39,17 @@ export interface Message {
   content: string;
   /** ISO date-time. Campo de data das mensagens é `timestamp` (não `created_at`). */
   timestamp: string;
+  /** Id gerado pelo front no envio (idempotência do /chat/send). */
+  client_id?: string | null;
+  // ---- só no front (não vêm do back) ----
+  /** `sending`: aguardando resposta; `failed`: não foi entregue. */
+  status?: 'sending' | 'failed';
+  /** Motivo da falha, já em PT-BR, quando `status === 'failed'`. */
+  error?: string;
+  /** Tentar de novo pode funcionar? (decide se mostra o botão). */
+  retryable?: boolean;
+  /** Fila: quando a próxima tentativa automática acontece (epoch ms). Só no front. */
+  nextRetryAt?: number;
 }
 
 /** Item de contexto enviado por visitante em POST /chat/send. */
@@ -197,21 +208,37 @@ export interface AdminUserProfile {
 // ---------------------------------------------------------------------------
 
 /**
- * Erro de uma chamada à API. `detail` segue o padrão FastAPI ({ detail: string }
- * ou, em 422, uma lista de erros de validação). Em 429 de visitante, `retryAfter`
- * traz os segundos do header `Retry-After`.
+ * Erro devolvido pela API. O back sempre manda
+ * `{ detail, code, retryable, error_id? }` (backend/errors.py): `detail` já é
+ * uma frase em PT-BR pronta pra mostrar.
  */
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: unknown;
+  readonly code: string;
+  readonly retryable: boolean;
+  readonly errorId?: string;
   readonly retryAfter?: number;
 
-  constructor(status: number, detail: unknown, retryAfter?: number) {
-    super(ApiError.toMessage(status, detail));
+  constructor(
+    status: number,
+    body: { detail?: unknown; code?: string; retryable?: boolean; error_id?: string } | null,
+    retryAfter?: number,
+  ) {
+    super(ApiError.toMessage(status, body?.detail));
     this.name = 'ApiError';
     this.status = status;
-    this.detail = detail;
+    this.detail = body?.detail ?? null;
+    this.code = body?.code ?? ApiError.defaultCode(status);
+    this.retryable = body?.retryable ?? (status >= 500 || status === 429);
+    this.errorId = body?.error_id;
     this.retryAfter = retryAfter;
+  }
+
+  private static defaultCode(status: number): string {
+    if (status === 429) return 'rate_limited';
+    if (status >= 500) return 'unavailable';
+    return 'error';
   }
 
   private static toMessage(status: number, detail: unknown): string {
@@ -221,9 +248,65 @@ export class ApiError extends Error {
       if (first?.msg) return first.msg;
     }
     if (status === 429) return 'Muitas requisições. Tente novamente em instantes.';
+    if (status >= 500) return 'O servidor teve um problema. Tente de novo em alguns segundos.';
     return `Erro ${status} na requisição`;
   }
 }
+
+/**
+ * A requisição nem chegou a ter resposta do servidor.
+ * - `offline`: o aparelho está sem internet;
+ * - `timeout`: o servidor não respondeu a tempo (pode estar acordando);
+ * - `unreachable`: conexão recusada/caiu (servidor reiniciando, fora do ar).
+ * Sempre vale tentar de novo.
+ */
+export class NetworkError extends Error {
+  readonly kind: 'offline' | 'timeout' | 'unreachable';
+  readonly retryable = true;
+
+  constructor(kind: NetworkError['kind']) {
+    super(kind);
+    this.name = 'NetworkError';
+    this.kind = kind;
+  }
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    // corpo vazio ou não-JSON (ex.: página de erro do proxy)
+  }
+  const retryAfter = response.headers.get('Retry-After');
+  return new ApiError(response.status, body, retryAfter ? Number(retryAfter) : undefined);
+}
+
+/** fetch com timeout e erro de rede classificado. */
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (controller.signal.aborted) throw new NetworkError('timeout');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new NetworkError('offline');
+    }
+    throw new NetworkError('unreachable');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Padrão pra chamadas comuns. O envio de mensagem tem mais folga: LLM principal
+// (até 25s) + fallback (até 25s) + o servidor acordando no plano free.
+const DEFAULT_TIMEOUT_MS = 30_000;
+const SEND_TIMEOUT_MS = 90_000;
 
 // ---------------------------------------------------------------------------
 // Cliente
@@ -239,30 +322,25 @@ class ApiService {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(await this.authHeader()),
-        ...init.headers,
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  ): Promise<T> {
+    const response = await fetchWithTimeout(
+      `${this.baseUrl}${path}`,
+      {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(await this.authHeader()),
+          ...init.headers,
+        },
       },
-    });
+      timeoutMs,
+    );
 
-    if (!response.ok) {
-      let detail: unknown = null;
-      try {
-        detail = (await response.json())?.detail ?? null;
-      } catch {
-        // corpo vazio ou não-JSON
-      }
-      const retryAfter = response.headers.get('Retry-After');
-      throw new ApiError(
-        response.status,
-        detail,
-        retryAfter ? Number(retryAfter) : undefined,
-      );
-    }
+    if (!response.ok) throw await toApiError(response);
 
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
@@ -286,21 +364,12 @@ class ApiService {
     form.append('file', file);
 
     // multipart: deixa o browser definir o Content-Type (com boundary).
-    const response = await fetch(`${this.baseUrl}/auth/avatar`, {
-      method: 'POST',
-      headers: await this.authHeader(),
-      body: form,
-    });
-
-    if (!response.ok) {
-      let detail: unknown = null;
-      try {
-        detail = (await response.json())?.detail ?? null;
-      } catch {
-        // ignore
-      }
-      throw new ApiError(response.status, detail);
-    }
+    const response = await fetchWithTimeout(
+      `${this.baseUrl}/auth/avatar`,
+      { method: 'POST', headers: await this.authHeader(), body: form },
+      60_000,
+    );
+    if (!response.ok) throw await toApiError(response);
     return response.json();
   }
 
@@ -337,15 +406,34 @@ class ApiService {
     message: string,
     chatId?: string | null,
     history?: ChatHistoryTurn[] | null,
+    clientId?: string,
   ): Promise<SendMessageResponse> {
-    return this.request<SendMessageResponse>('/chat/send', {
-      method: 'POST',
-      body: JSON.stringify({
-        message,
-        chat_id: chatId ?? null,
-        history: history ?? null,
-      }),
-    });
+    return this.request<SendMessageResponse>(
+      '/chat/send',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          message,
+          chat_id: chatId ?? null,
+          history: history ?? null,
+          client_id: clientId ?? null,
+        }),
+      },
+      SEND_TIMEOUT_MS,
+    );
+  }
+
+  /**
+   * GET /health — chamado ao abrir o site só pra "acordar" o back (o plano free
+   * do Render dorme depois de 15 min parado e leva ~30-60s pra subir). Assim a
+   * primeira pergunta da pessoa não paga esse tempo sozinha.
+   */
+  async ping(): Promise<void> {
+    try {
+      await fetchWithTimeout(`${API_BASE_URL}/health`, {}, 70_000);
+    } catch {
+      // só aquecimento; erro aqui não importa
+    }
   }
 
   /**

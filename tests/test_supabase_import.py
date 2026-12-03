@@ -54,3 +54,19 @@ def test_create_messages_bulk_partial_is_failure(monkeypatch):
     monkeypatch.setattr(db, "get_supabase", lambda: client)
     turns = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]
     assert asyncio.run(db.create_messages_bulk("c-1", "u", turns)) is False
+
+
+def test_insert_messages_duplicate_client_id(monkeypatch):
+    client = _client(insert_side_effect=_UniqueViolation("dup"))
+    monkeypatch.setattr(db, "get_supabase", lambda: client)
+    turns = [{"role": "user", "content": "a", "client_id": "c1"}, {"role": "assistant", "content": "b"}]
+    assert asyncio.run(db.insert_messages("chat", "u", turns)) == "duplicate"
+
+
+def test_insert_messages_puts_client_id_only_on_user_row(monkeypatch):
+    client = _client(insert_data=[{}, {}])
+    monkeypatch.setattr(db, "get_supabase", lambda: client)
+    turns = [{"role": "user", "content": "a", "client_id": "c1"}, {"role": "assistant", "content": "b"}]
+    assert asyncio.run(db.insert_messages("chat", "u", turns)) == "ok"
+    rows = client.table.return_value.insert.call_args.args[0]
+    assert rows[0]["client_id"] == "c1" and "client_id" not in rows[1]

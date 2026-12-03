@@ -21,11 +21,12 @@ def test_update_profile_ok(client, auth_as, mock_supabase):
     mock_supabase["update_profile"].assert_awaited()
 
 
-def test_update_profile_db_failure_is_500(client, auth_as, mock_supabase):
+def test_update_profile_db_failure_is_503_retryable(client, auth_as, mock_supabase):
     auth_as(FAKE_USER)
     mock_supabase["update_profile"].return_value = None
     r = client.put("/api/v1/auth/profile", json={"bio": "olá"})
-    assert r.status_code == 500
+    assert r.status_code == 503
+    assert r.json()["code"] == "db_unavailable" and r.json()["retryable"] is True
 
 
 def test_old_feedback_endpoint_removed(client, auth_as, mock_supabase):

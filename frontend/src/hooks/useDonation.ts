@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiService, ApiError, PixDonationPayload } from '@/services/api';
 import { qk } from '@/lib/queryKeys';
+import { describeError } from '@/lib/errors';
 
 export function useCreatePixDonation() {
   return useMutation({
@@ -25,10 +26,5 @@ export function useDonationStatus(donationId: string | null) {
 }
 
 export function donationErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (typeof error.detail === 'string') return error.detail;
-    if (error.status === 422) return 'Confira o valor e o e-mail.';
-    if (error.status === 429) return 'Muitas cobranças geradas. Tente de novo mais tarde.';
-  }
-  return 'Não foi possível gerar o Pix agora. Tente de novo em instantes.';
+  return describeError(error, 'Não foi possível gerar o Pix agora. Tente de novo em instantes.');
 }

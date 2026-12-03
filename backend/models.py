@@ -105,6 +105,7 @@ class Message(BaseModel):
     role: str  # "user" | "assistant"
     content: str
     timestamp: datetime
+    client_id: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -136,6 +137,14 @@ class ChatSendRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="Mensagem do usuário.")
     chat_id: Optional[str] = Field(
         None, description="Só para usuário logado: continua um chat existente."
+    )
+    client_id: Optional[UUID] = Field(
+        None,
+        description=(
+            "Id da mensagem gerado pelo front. Logado: reenviar com o mesmo id "
+            "(queda de conexão, página recarregada) devolve a resposta já salva "
+            "em vez de gerar e gravar de novo."
+        ),
     )
     history: Optional[list[ChatTurn]] = Field(
         None,

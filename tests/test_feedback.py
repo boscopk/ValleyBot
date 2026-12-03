@@ -73,7 +73,7 @@ def test_logged_limit_is_per_user_not_ip(client, auth_as, mock_supabase, monkeyp
     assert client.post(URL, json=OK).status_code == 201
 
 
-def test_db_failure_is_500(client, auth_as, mock_supabase):
+def test_db_failure_is_503(client, auth_as, mock_supabase):
     mock_supabase["create_user_feedback"].return_value = None
     auth_as(None)
-    assert client.post(URL, json=OK).status_code == 500
+    assert client.post(URL, json=OK).status_code == 503

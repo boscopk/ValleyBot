@@ -16,8 +16,8 @@ enquanto espera a rede.
 from __future__ import annotations
 
 import asyncio
+import threading
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
 from typing import Any, Optional
 
 from fastapi import UploadFile
@@ -25,9 +25,18 @@ from fastapi import UploadFile
 from backend.config import settings
 
 
-@lru_cache
+_local = threading.local()
+
+
 def get_supabase():
-    """Cliente Supabase (singleton). Levanta erro só quando de fato usado sem config.
+    """Cliente Supabase, um POR THREAD. Levanta erro só quando de fato usado sem config.
+
+    Por que por thread: toda função daqui roda em `asyncio.to_thread`, e o client
+    do supabase-py (httpx por baixo) não é thread-safe. Com um cliente único,
+    duas requisições usando o banco ao mesmo tempo dividiam a mesma conexão e
+    davam erro de soquete (`WinError 10035`, `ReadError`) ou travavam — achado
+    testando dois envios simultâneos. As threads do executor são reaproveitadas,
+    então na prática são poucos clientes (um por thread do pool).
 
     Usa a service_role key: o backend já validou o JWT do usuário e escopa toda
     escrita/leitura pelo `id` extraído dele (nunca por um id vindo do body) — a
@@ -35,6 +44,9 @@ def get_supabase():
     policies de `auth.uid() = id` nunca passam (o client não está autenticado
     como o usuário) e updates/inserts falham silenciosamente (0 linhas afetadas).
     """
+    client = getattr(_local, "client", None)
+    if client is not None:
+        return client
     key = settings.SUPABASE_SERVICE_KEY or settings.SUPABASE_KEY
     if not settings.SUPABASE_URL or not key:
         raise RuntimeError(
@@ -42,7 +54,8 @@ def get_supabase():
         )
     from supabase import create_client
 
-    return create_client(settings.SUPABASE_URL, key)
+    _local.client = create_client(settings.SUPABASE_URL, key)
+    return _local.client
 
 
 def _now() -> str:
@@ -250,29 +263,75 @@ async def create_imported_chat(
         return ("error", None)
 
 
-async def create_messages_bulk(chat_id: str, user_id: str, turns: list[dict]) -> bool:
-    """Insere todas as mensagens num único INSERT (atômico: ou entram todas ou
-    nenhuma). O timestamp vai explícito, 1 ms de diferença entre cada, porque
-    num INSERT só o default now() daria o mesmo horário pra todas e a ordem
-    da conversa (que é por timestamp) ficaria indefinida."""
+def _message_rows(chat_id: str, user_id: str, turns: list[dict]) -> list[dict]:
+    """Linhas pro INSERT, com timestamp explícito (1 ms entre cada): num INSERT
+    só, o default now() daria o mesmo horário pra todas e a ordem da conversa
+    (que é por timestamp) ficaria indefinida."""
     base = datetime.now(timezone.utc)
-    rows = [
-        {
+    rows = []
+    for i, t in enumerate(turns):
+        row = {
             "chat_id": chat_id, "user_id": user_id, "role": t["role"], "content": t["content"],
             "timestamp": (base + timedelta(milliseconds=i)).isoformat(),
         }
-        for i, t in enumerate(turns)
-    ]
+        if t.get("client_id"):
+            row["client_id"] = t["client_id"]
+        rows.append(row)
+    return rows
+
+
+async def insert_messages(chat_id: str, user_id: str, turns: list[dict]) -> str:
+    """Insere todas as mensagens num único INSERT (atômico: ou entram todas ou
+    nenhuma). Devolve "ok", "duplicate" (client_id já usado — migration 0009)
+    ou "error"."""
+    rows = _message_rows(chat_id, user_id, turns)
 
     def _do():
         res = get_supabase().table("messages").insert(rows).execute()
         return len(res.data or []) == len(rows)
 
     try:
+        return "ok" if await asyncio.to_thread(_do) else "error"
+    except Exception as e:  # noqa: BLE001
+        if _is_unique_violation(e):
+            return "duplicate"
+        print(f"[supabase] insert_messages: {e}")
+        return "error"
+
+
+async def create_messages_bulk(chat_id: str, user_id: str, turns: list[dict]) -> bool:
+    return await insert_messages(chat_id, user_id, turns) == "ok"
+
+
+async def get_exchange_by_client_id(user_id: str, client_id: str) -> Optional[dict]:
+    """Troca (pergunta + resposta) já salva com esse client_id, ou None.
+    Devolve {"chat_id", "response"}. A resposta é a mensagem do bot logo depois
+    da pergunta (as duas entram juntas, 1 ms de diferença)."""
+
+    def _do():
+        db = get_supabase()
+        q = (
+            db.table("messages").select("chat_id,timestamp")
+            .eq("user_id", user_id).eq("client_id", client_id).limit(1).execute()
+        )
+        if not q.data:
+            return None
+        asked = q.data[0]
+        a = (
+            db.table("messages").select("content")
+            .eq("chat_id", asked["chat_id"]).eq("role", "assistant")
+            .gt("timestamp", asked["timestamp"])
+            .order("timestamp", desc=False).limit(1).execute()
+        )
+        if not a.data:
+            return None
+        return {"chat_id": asked["chat_id"], "response": a.data[0]["content"]}
+
+    try:
         return await asyncio.to_thread(_do)
     except Exception as e:  # noqa: BLE001
-        print(f"[supabase] create_messages_bulk: {e}")
-        return False
+        print(f"[supabase] get_exchange_by_client_id: {e}")
+        return None
 
 
 async def get_chat_messages(chat_id):

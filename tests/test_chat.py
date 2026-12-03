@@ -79,7 +79,9 @@ def test_authenticated_send_persists(client, auth_as, mock_llm, mock_supabase):
     assert body["guest"] is False
     assert body["chat_id"] == "chat-1"
     mock_supabase["create_chat"].assert_awaited()
-    assert mock_supabase["create_message"].await_count == 2
+    mock_supabase["insert_messages"].assert_awaited_once()
+    turns = mock_supabase["insert_messages"].await_args.args[2]
+    assert [t["role"] for t in turns] == ["user", "assistant"]
 
 
 def test_new_chat_title_uses_llm_summary(client, auth_as, mock_supabase, monkeypatch):
@@ -87,6 +89,9 @@ def test_new_chat_title_uses_llm_summary(client, auth_as, mock_supabase, monkeyp
     from unittest.mock import AsyncMock
 
     class _FakeLLM:
+        name = "fake"
+        model = "fake-model"
+
         async def complete(self, *, system, user, **_kw):
             if "título" in system.lower():
                 return "Dicas de pesca eficiente"
@@ -107,7 +112,7 @@ def test_send_with_unknown_chat_id_is_403(client, auth_as, mock_llm, mock_supaba
     mock_supabase["get_user_chats"].return_value = []  # nenhum chat é do usuário
     r = client.post(SEND, json={"message": "continua aí", "chat_id": "chat-velho-inexistente"})
     assert r.status_code == 403
-    mock_supabase["create_message"].assert_not_awaited()
+    mock_supabase["insert_messages"].assert_not_awaited()
 
 
 def test_send_with_owned_chat_id_continues(client, auth_as, mock_llm, mock_supabase):

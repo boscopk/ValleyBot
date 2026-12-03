@@ -1539,6 +1539,19 @@
             "title": "Chat Id",
             "description": "Só para usuário logado: continua um chat existente."
           },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id",
+            "description": "Id da mensagem gerado pelo front. Logado: reenviar com o mesmo id (queda de conexão, página recarregada) devolve a resposta já salva em vez de gerar e gravar de novo."
+          },
           "history": {
             "anyOf": [
               {
@@ -2262,6 +2275,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Timestamp"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
           }
         },
         "type": "object",
