@@ -108,18 +108,26 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // Acabou de entrar com uma conversa de visitante guardada → salva na conta.
   // Declarado ANTES do efeito de carregar o chat: os dois rodam no mesmo
   // commit e aquele precisa ver `importing` já ligado pra não limpar a tela.
+  //
+  // Robustez: a conversa só sai do navegador DEPOIS que o back confirma. Se a
+  // página recarregar no meio, a rede cair ou o back reiniciar, ela continua
+  // guardada e a próxima carga tenta de novo com o MESMO importId — o back
+  // devolve o chat já criado em vez de duplicar (índice único no banco).
   useEffect(() => {
     if (authLoading || !isAuthenticated || importing.current) return;
-    const turns = loadGuestChat();
-    if (turns.length === 0) return;
-    clearGuestChat();
-    if (!isImportable(turns)) return;
+    const guest = loadGuestChat();
+    if (!guest) return;
+    if (!isImportable(guest.turns)) {
+      clearGuestChat();
+      return;
+    }
 
     importing.current = true;
-    setMessages(turns.map((t) => makeLocalMessage(t.role, t.content)));
+    setMessages(guest.turns.map((t) => makeLocalMessage(t.role, t.content)));
     apiService
-      .importGuestChat(turns)
+      .importGuestChat(guest.importId, guest.turns)
       .then((res) => {
+        clearGuestChat();
         queryClient.invalidateQueries({ queryKey: qk.chatHistory });
         setMessages((prev) => prev.map((m) => ({ ...m, chat_id: res.chat_id })));
         skipNextLoad.current = res.chat_id;
@@ -127,9 +135,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         toast.success('Sua conversa foi salva no histórico.');
       })
       .catch((err) => {
-        // Falha temporária: guarda de novo pra tentar no próximo carregamento.
-        if (!(err instanceof ApiError) || err.status >= 500) saveGuestChat(turns);
-        toast.error('Não foi possível salvar a conversa de visitante na sua conta.');
+        // 400/422: a conversa é inválida pro back, tentar de novo não adianta.
+        // Rede, 5xx, 429: mantém guardada e tenta na próxima carga da página.
+        const permanent =
+          err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429;
+        if (permanent) clearGuestChat();
+        toast.error(
+          permanent
+            ? 'Não foi possível salvar a conversa de visitante na sua conta.'
+            : 'Não deu pra salvar a conversa agora — vamos tentar de novo quando você voltar.',
+        );
       })
       .finally(() => {
         importing.current = false;
@@ -142,7 +157,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (!isAuthenticated) {
       // Visitante: recupera a conversa guardada (recarregou a página, voltou
       // do Google sem concluir o login, etc).
-      setMessages(loadGuestChat().map((t) => makeLocalMessage(t.role, t.content)));
+      setMessages(
+        (loadGuestChat()?.turns ?? []).map((t) => makeLocalMessage(t.role, t.content)),
+      );
       return;
     }
 

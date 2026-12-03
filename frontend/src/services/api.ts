@@ -351,11 +351,15 @@ class ApiService {
   /**
    * POST /api/v1/chat/import — salva na conta a conversa feita como visitante
    * (2 a 40 mensagens), logo depois do login/cadastro. Vira um chat novo.
+   * Idempotente por `importId`: repetir devolve o mesmo chat.
    */
-  importGuestChat(messages: ChatHistoryTurn[]): Promise<{ chat_id: string; title: string }> {
+  importGuestChat(
+    importId: string,
+    messages: ChatHistoryTurn[],
+  ): Promise<{ chat_id: string; title: string }> {
     return this.request<{ chat_id: string; title: string }>('/chat/import', {
       method: 'POST',
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ import_id: importId, messages }),
     });
   }
 

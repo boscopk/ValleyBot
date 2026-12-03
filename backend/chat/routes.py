@@ -13,9 +13,12 @@ from backend.chat.suggestions import get_suggestions
 from backend.config import settings
 from backend.db.supabase import (
     create_chat,
+    create_imported_chat,
     create_message,
+    create_messages_bulk,
     create_user_log,
     delete_chat,
+    get_chat_by_import_id,
     get_chat_messages,
     get_user_chats,
     update_chat,
@@ -159,7 +162,9 @@ async def send_message(
         "visitante trocou antes de entrar — vira um chat novo no histórico. Mesmas "
         "regras por mensagem do `history` de visitante (role user/assistant, até "
         "2000 caracteres), 2 a 40 mensagens, com pelo menos uma de cada role. "
-        "Não chama o LLM de resposta (só o de título). Rate limit por usuário."
+        "**Idempotente por `import_id`**: repetir a chamada com o mesmo id (página "
+        "recarregada no meio, duas abas, retry) devolve o mesmo chat, nunca cria "
+        "outro — garantido por índice único no banco. Rate limit por usuário."
     ),
     responses={
         status.HTTP_400_BAD_REQUEST: {"description": "Conversa sem pergunta ou sem resposta"},
@@ -180,25 +185,33 @@ async def import_guest_chat(
         )
 
     user_id = current_user["id"]
+    import_id = str(payload.import_id)
+
+    # Já importada (retry/recarregou a página): devolve a mesma, sem gastar
+    # rate limit nem LLM.
+    existing = await get_chat_by_import_id(user_id, import_id)
+    if existing:
+        return {"chat_id": existing["id"], "title": existing.get("title") or ""}
+
     enforce_chat_import_limit(user_id)
 
     title = await generate_chat_title(first_user.content, first_answer.content)
     last_user = next(t for t in reversed(turns) if t.role == "user")
-    new_chat = await create_chat(
-        user_id=user_id, title=title, season="spring", day=1, last_message=last_user.content
+    outcome, chat = await create_imported_chat(
+        user_id=user_id, import_id=import_id, title=title, last_message=last_user.content
     )
-    if not new_chat:
+    if outcome == "exists" and chat:
+        # Outra requisição com o mesmo import_id ganhou a corrida.
+        return {"chat_id": chat["id"], "title": chat.get("title") or ""}
+    if outcome != "created" or not chat:
         raise HTTPException(status_code=500, detail="Erro ao criar chat")
-    chat_id = new_chat["id"]
+    chat_id = chat["id"]
 
-    # Em sequência (não em paralelo) pra o timestamp de cada uma manter a ordem.
-    for t in turns:
-        saved = await create_message(
-            chat_id=chat_id, user_id=user_id, role=t.role, content=t.content
-        )
-        if not saved:
-            await delete_chat(chat_id)
-            raise HTTPException(status_code=500, detail="Erro ao salvar a conversa")
+    # Um INSERT só (atômico). Se falhar, apaga o chat — libera o import_id pro
+    # front tentar de novo sem deixar um chat vazio pra trás.
+    if not await create_messages_bulk(chat_id, user_id, [t.model_dump() for t in turns]):
+        await delete_chat(chat_id)
+        raise HTTPException(status_code=500, detail="Erro ao salvar a conversa")
 
     await update_user_stats(user_id, increment_messages=len(turns), increment_sessions=1)
     await create_user_log(user_id, "import_guest_chat", {"chat_id": chat_id, "messages": len(turns)})

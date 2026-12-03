@@ -199,7 +199,7 @@
           "chat"
         ],
         "summary": "Salva na conta uma conversa feita como visitante",
-        "description": "Chamado pelo front logo depois do login/cadastro, com as mensagens que o visitante trocou antes de entrar — vira um chat novo no histórico. Mesmas regras por mensagem do `history` de visitante (role user/assistant, até 2000 caracteres), 2 a 40 mensagens, com pelo menos uma de cada role. Não chama o LLM de resposta (só o de título). Rate limit por usuário.",
+        "description": "Chamado pelo front logo depois do login/cadastro, com as mensagens que o visitante trocou antes de entrar — vira um chat novo no histórico. Mesmas regras por mensagem do `history` de visitante (role user/assistant, até 2000 caracteres), 2 a 40 mensagens, com pelo menos uma de cada role. **Idempotente por `import_id`**: repetir a chamada com o mesmo id (página recarregada no meio, duas abas, retry) devolve o mesmo chat, nunca cria outro — garantido por índice único no banco. Rate limit por usuário.",
         "operationId": "import_guest_chat_api_v1_chat_import_post",
         "requestBody": {
           "content": {
@@ -1451,6 +1451,12 @@
       },
       "ChatImportRequest": {
         "properties": {
+          "import_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Import Id",
+            "description": "Id da conversa gerado pelo front. Importar de novo com o mesmo id devolve o chat já criado em vez de duplicar."
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/ChatTurn"
@@ -1463,6 +1469,7 @@
         },
         "type": "object",
         "required": [
+          "import_id",
           "messages"
         ],
         "title": "ChatImportRequest",

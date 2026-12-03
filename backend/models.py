@@ -6,8 +6,10 @@ dos endpoints já autenticados + o chat público.
 """
 from datetime import datetime
 from typing import Literal, Optional
+from uuid import UUID
 
 from fastapi import UploadFile as FastAPIUploadFile
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
 
 # --------------------------------------------------------------------------- #
@@ -124,6 +126,13 @@ class ChatImportRequest(BaseModel):
     regras do `history` de visitante por mensagem (role/tamanho), com até 40
     mensagens (20 trocas pergunta/resposta)."""
 
+    import_id: UUID = Field(
+        ...,
+        description=(
+            "Id da conversa gerado pelo front. Importar de novo com o mesmo id "
+            "devolve o chat já criado em vez de duplicar."
+        ),
+    )
     messages: list[ChatTurn] = Field(..., min_length=2, max_length=40)
 
 

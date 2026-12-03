@@ -16,7 +16,7 @@ enquanto espera a rede.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Optional
 
@@ -198,6 +198,75 @@ async def create_message(chat_id, user_id, role, content):
     except Exception as e:  # noqa: BLE001
         print(f"[supabase] create_message: {e}")
         return None
+
+
+def _is_unique_violation(e: Exception) -> bool:
+    return getattr(e, "code", None) == "23505" or "23505" in str(e)
+
+
+async def get_chat_by_import_id(user_id: str, import_id: str) -> Optional[dict]:
+    def _do():
+        res = (
+            get_supabase().table("chat_history").select("*")
+            .eq("user_id", user_id).eq("import_id", import_id).limit(1).execute()
+        )
+        return res.data[0] if res.data else None
+
+    try:
+        return await asyncio.to_thread(_do)
+    except Exception as e:  # noqa: BLE001
+        print(f"[supabase] get_chat_by_import_id: {e}")
+        return None
+
+
+async def create_imported_chat(
+    user_id: str, import_id: str, title: str, last_message: str
+) -> tuple[str, Optional[dict]]:
+    """Cria o chat da conversa importada. Devolve ("created", chat),
+    ("exists", chat) se outra requisição com o mesmo import_id chegou antes
+    (índice único no banco, migration 0007) ou ("error", None)."""
+
+    def _do():
+        res = get_supabase().table("chat_history").insert({
+            "user_id": user_id, "title": title, "season": "spring", "day": 1,
+            "last_message": last_message, "import_id": import_id,
+        }).execute()
+        return res.data[0] if res.data else None
+
+    try:
+        row = await asyncio.to_thread(_do)
+        return ("created", row) if row else ("error", None)
+    except Exception as e:  # noqa: BLE001
+        if _is_unique_violation(e):
+            existing = await get_chat_by_import_id(user_id, import_id)
+            return ("exists", existing) if existing else ("error", None)
+        print(f"[supabase] create_imported_chat: {e}")
+        return ("error", None)
+
+
+async def create_messages_bulk(chat_id: str, user_id: str, turns: list[dict]) -> bool:
+    """Insere todas as mensagens num único INSERT (atômico: ou entram todas ou
+    nenhuma). O timestamp vai explícito, 1 ms de diferença entre cada, porque
+    num INSERT só o default now() daria o mesmo horário pra todas e a ordem
+    da conversa (que é por timestamp) ficaria indefinida."""
+    base = datetime.now(timezone.utc)
+    rows = [
+        {
+            "chat_id": chat_id, "user_id": user_id, "role": t["role"], "content": t["content"],
+            "timestamp": (base + timedelta(milliseconds=i)).isoformat(),
+        }
+        for i, t in enumerate(turns)
+    ]
+
+    def _do():
+        res = get_supabase().table("messages").insert(rows).execute()
+        return len(res.data or []) == len(rows)
+
+    try:
+        return await asyncio.to_thread(_do)
+    except Exception as e:  # noqa: BLE001
+        print(f"[supabase] create_messages_bulk: {e}")
+        return False
 
 
 async def get_chat_messages(chat_id):
