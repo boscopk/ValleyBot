@@ -1,11 +1,11 @@
 import { useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatEmptyState } from "@/components/ChatEmptyState";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useChat } from "@/contexts/ChatContext";
+import { useAuthDialog } from "@/contexts/AuthDialogContext";
 import { Loader2 } from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
 import junimoDefault from "@/assets/junimo.png";
@@ -14,7 +14,7 @@ import { junimoForChat } from "@/lib/junimoVariants";
 export function StardewChat() {
   const { messages, isLoadingChat, isSending, sendMessage, isGuest, activeChatId } =
     useChat();
-  const navigate = useNavigate();
+  const { openAuth } = useAuthDialog();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const assistantAvatar = activeChatId ? junimoForChat(activeChatId) : junimoDefault;
 
@@ -49,13 +49,14 @@ export function StardewChat() {
 
       {isGuest && (
         <div className="relative z-10 bg-accent/20 border-b border-accent/30 px-4 py-2 text-center text-xs text-muted-foreground">
-          Você está como visitante — as conversas não são salvas.{" "}
+          Você está como visitante —{" "}
           <button
             className="text-primary hover:underline"
-            onClick={() => navigate("/auth")}
+            onClick={() => openAuth({ tab: "register" })}
           >
-            Entrar
-          </button>
+            crie uma conta
+          </button>{" "}
+          pra salvar esta conversa no seu histórico.
         </div>
       )}
 

@@ -41,6 +41,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 | Método | Caminho | Auth | Notas |
 |---|---|---|---|
 | POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history? }` → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
+| POST | `/api/v1/chat/import` | sim | `{ messages: [{role, content}] }` (2–40) → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
 | GET | `/api/v1/chat/history` | sim | `ChatHistory[]` (tem `season`, `day`, `last_message`, `updated_at`) |
 | GET | `/api/v1/chat/messages/{chat_id}` | sim | `Message[]` — campo de data é **`timestamp`** (não `created_at`) |
 | DELETE | `/api/v1/chat/history/{chat_id}` | sim | |
@@ -107,6 +108,20 @@ perguntas por dia (visitante x logado), novos usuários, saúde da IA (provedor,
 fallback, erros, latência, rate limit), doações (conversão, ticket, por mês) e
 lacunas da base. `StatTile`/`BarList` ficam em `components/admin/AdminWidgets.tsx`.
 Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
+
+### Conversão de visitante (2026-12-03)
+- Login abre em **popup** por cima do chat (`contexts/AuthDialogContext.tsx` +
+  `components/auth/AuthPanel.tsx`, o mesmo formulário da página `/auth`, que
+  continua existindo pra links diretos e `ProtectedRoute`).
+- A conversa do visitante fica no `localStorage` (`lib/guestChat.ts`, expira
+  em 24h) — sobrevive ao redirect do Google e ao link de confirmação de e-mail
+  (que abre outra aba). Depois do login o `ChatContext` importa ela
+  (`POST /chat/import`) e navega pro chat novo.
+- `SignupNudge` abre o popup ("Não perca essa conversa") depois da 3ª resposta;
+  fechar adia por 7 dias. Sidebar do visitante mostra um placeholder do
+  histórico com "Criar conta grátis".
+- `ChatProvider` agora envolve também o sidebar ("Nova Conversa" usa
+  `startNewChat`, que limpa a conversa de visitante).
 
 ## Rodando o back-end localmente (para testar o front)
 

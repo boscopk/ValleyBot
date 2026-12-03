@@ -185,7 +185,12 @@
 @layer utilities {
   /* Textura leve de "papel", pra reforçar a vibe cottage sem precisar de
      imagem nova — some sozinha em telas de alto contraste/zoom alto. */
-  .bg-paper-grain {
+  /* `texture-paper` é o mesmo efeito com outro nome, pra usar JUNTO com uma
+     cor de fundo (bg-card etc.) dentro de cn(): o tailwind-merge acha que
+     `bg-paper-grain` é uma cor e descarta o `bg-card`, deixando o fundo
+     transparente. */
+  .bg-paper-grain,
+  .texture-paper {
     background-image: radial-gradient(
       circle at 1px 1px,
       hsl(var(--foreground) / 0.05) 1px,
