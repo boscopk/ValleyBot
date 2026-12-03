@@ -78,6 +78,9 @@ def mock_supabase(monkeypatch):
         "backend.chat.routes.create_chat": {"id": "chat-1"},
         "backend.chat.routes.create_message": {"id": "msg-1"},
         "backend.chat.routes.get_chat_messages": [],
+        "backend.chat.routes.get_chat_by_import_id": None,
+        "backend.chat.routes.create_imported_chat": ("created", {"id": "chat-1", "title": "Presentes da Abigail"}),
+        "backend.chat.routes.create_messages_bulk": True,
         "backend.chat.routes.get_user_chats": [],
         "backend.chat.routes.update_chat": {
             "id": "chat-1", "user_id": "user-123", "title": "Dicas de pesca",

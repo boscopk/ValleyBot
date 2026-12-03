@@ -81,10 +81,13 @@ login/cadastro; vira um chat novo no histórico (título gerado pelo LLM a parti
 da 1ª troca). `messages`: 2 a 40 itens `{role: "user"|"assistant", content}`
 (até 2000 caracteres cada), com ao menos uma pergunta e uma resposta (senão
 `400`). Rate limit por usuário (`CHAT_IMPORT_RATE_LIMIT`, padrão `10/hour`).
+**Idempotente por `import_id`** (uuid gerado pelo front por conversa): repetir
+com o mesmo id devolve o chat já criado, nunca duplica — índice único
+`(user_id, import_id)` em `chat_history` (migration `0007_chat_import_id.sql`).
 
 ```jsonc
 // request
-{ "messages": [{ "role": "user", "content": "..." }, { "role": "assistant", "content": "..." }] }
+{ "import_id": "…uuid…", "messages": [{ "role": "user", "content": "..." }, { "role": "assistant", "content": "..." }] }
 // response (201)
 { "chat_id": "…uuid…", "title": "Presentes favoritos da Abigail" }
 ```

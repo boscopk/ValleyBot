@@ -41,7 +41,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 | Método | Caminho | Auth | Notas |
 |---|---|---|---|
 | POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history? }` → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
-| POST | `/api/v1/chat/import` | sim | `{ messages: [{role, content}] }` (2–40) → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
+| POST | `/api/v1/chat/import` | sim | `{ import_id (uuid), messages: [{role, content}] }` (2–40), idempotente por `import_id` → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
 | GET | `/api/v1/chat/history` | sim | `ChatHistory[]` (tem `season`, `day`, `last_message`, `updated_at`) |
 | GET | `/api/v1/chat/messages/{chat_id}` | sim | `Message[]` — campo de data é **`timestamp`** (não `created_at`) |
 | DELETE | `/api/v1/chat/history/{chat_id}` | sim | |

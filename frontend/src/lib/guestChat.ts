@@ -17,7 +17,51 @@ export const GUEST_IMPORT_MAX = 40;
 
 interface Stored {
   savedAt: number;
+  /**
+   * Id da conversa, criado na 1ª mensagem e mantido até "Nova conversa" ou a
+   * importação dar certo. O back usa como chave de idempotência: importar de
+   * novo com o mesmo id (recarregou no meio, duas abas, retry) nunca duplica.
+   */
+  importId: string;
   turns: ChatHistoryTurn[];
+}
+
+export interface GuestChat {
+  importId: string;
+  turns: ChatHistoryTurn[];
+}
+
+const newId = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : // navegadores antigos: uuid v4 com Math.random (só precisa ser único)
+      'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
+
+function readStored(): Stored | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Stored;
+    if (
+      !data?.savedAt ||
+      Date.now() - data.savedAt > TTL_MS ||
+      !Array.isArray(data.turns)
+    ) {
+      localStorage.removeItem(KEY);
+      return null;
+    }
+    // Guardada pela versão anterior (sem id): ganha um agora e fica fixo.
+    if (typeof data.importId !== 'string' || !data.importId) {
+      data.importId = newId();
+      localStorage.setItem(KEY, JSON.stringify(data));
+    }
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 export function saveGuestChat(turns: ChatHistoryTurn[]): void {
@@ -26,31 +70,27 @@ export function saveGuestChat(turns: ChatHistoryTurn[]): void {
       localStorage.removeItem(KEY);
       return;
     }
-    const data: Stored = { savedAt: Date.now(), turns: turns.slice(-GUEST_IMPORT_MAX) };
+    const data: Stored = {
+      savedAt: Date.now(),
+      importId: readStored()?.importId ?? newId(),
+      turns: turns.slice(-GUEST_IMPORT_MAX),
+    };
     localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
     // modo privado / storage cheio: só não persiste
   }
 }
 
-export function loadGuestChat(): ChatHistoryTurn[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw) as Stored;
-    if (!data?.savedAt || Date.now() - data.savedAt > TTL_MS || !Array.isArray(data.turns)) {
-      localStorage.removeItem(KEY);
-      return [];
-    }
-    return data.turns.filter(
-      (t) =>
-        (t?.role === 'user' || t?.role === 'assistant') &&
-        typeof t.content === 'string' &&
-        t.content.trim().length > 0,
-    );
-  } catch {
-    return [];
-  }
+export function loadGuestChat(): GuestChat | null {
+  const data = readStored();
+  if (!data) return null;
+  const turns = data.turns.filter(
+    (t) =>
+      (t?.role === 'user' || t?.role === 'assistant') &&
+      typeof t.content === 'string' &&
+      t.content.trim().length > 0,
+  );
+  return turns.length ? { importId: data.importId, turns } : null;
 }
 
 export function clearGuestChat(): void {
