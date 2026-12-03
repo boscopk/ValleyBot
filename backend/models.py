@@ -171,6 +171,23 @@ class Feedback(BaseModel):
     )
 
 
+class FeedbackCreate(BaseModel):
+    """Corpo de POST /feedback (visitante ou logado) — validado aqui, não só no front."""
+    type: Literal["bug", "feature", "general"] = "general"
+    title: Optional[str] = Field(None, max_length=80)
+    content: str = Field(..., min_length=10, max_length=1000)
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "type": "bug",
+                "title": "Resposta cortada",
+                "content": "A resposta parou no meio quando perguntei sobre pesca.",
+            }
+        }
+    )
+
+
 class Donation(BaseModel):
     """Linha da tabela `donations` (listagem do admin)."""
     id: Optional[str] = None

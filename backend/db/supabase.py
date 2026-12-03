@@ -265,7 +265,7 @@ async def update_user_stats(user_id, increment_messages=0, increment_sessions=0,
         return None
 
 
-async def create_user_feedback(user_id: str, type: str, title: str, content: str):
+async def create_user_feedback(user_id: Optional[str], type: str, title: str, content: str):
     def _do():
         res = get_supabase().table("feedback").insert({
             "user_id": user_id, "type": type, "title": title,

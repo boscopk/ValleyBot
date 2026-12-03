@@ -59,6 +59,10 @@ class SlidingWindowLimiter:
 
 guest_chat_limiter = SlidingWindowLimiter(settings.GUEST_RATE_LIMIT)
 auth_chat_limiter = SlidingWindowLimiter(settings.AUTH_RATE_LIMIT)
+feedback_limiter = SlidingWindowLimiter(
+    settings.FEEDBACK_RATE_LIMIT,
+    detail="Muitos feedbacks enviados. Tente de novo mais tarde.",
+)
 donation_limiter = SlidingWindowLimiter(
     settings.DONATION_RATE_LIMIT,
     detail="Muitas cobranças Pix geradas. Tente de novo mais tarde.",
@@ -97,6 +101,15 @@ def enforce_auth_chat_limit(user_id: str) -> None:
         auth_chat_limiter.check(f"auth_chat:{user_id}")
     except HTTPException:
         telemetry.record_rate_limited("auth_chat", is_guest=False, user_id=user_id)
+        raise
+
+
+def enforce_feedback_limit(request: Request, user_id: str | None) -> None:
+    key = f"feedback:user:{user_id}" if user_id else f"feedback:ip:{client_ip(request)}"
+    try:
+        feedback_limiter.check(key)
+    except HTTPException:
+        telemetry.record_rate_limited("feedback", is_guest=not user_id, user_id=user_id)
         raise
 
 

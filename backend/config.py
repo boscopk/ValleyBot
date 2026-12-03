@@ -99,6 +99,8 @@ class Settings:
     # "cf-connecting-ip" (só é seguro se o proxy sobrescrever esse header).
     CLIENT_IP_HEADER: str = os.getenv("CLIENT_IP_HEADER", "").strip().lower()
     XFF_TRUSTED_HOPS: int = int(os.getenv("XFF_TRUSTED_HOPS", "1"))
+    # Feedback (visitante por IP, logado por usuário) — o endpoint é aberto.
+    FEEDBACK_RATE_LIMIT: str = os.getenv("FEEDBACK_RATE_LIMIT", "5/hour")
     # Criação de cobrança Pix, por IP (cada uma chama a API do Mercado Pago).
     DONATION_RATE_LIMIT: str = os.getenv("DONATION_RATE_LIMIT", "10/hour")
 

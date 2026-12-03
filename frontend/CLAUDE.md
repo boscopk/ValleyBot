@@ -47,7 +47,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 | GET | `/api/v1/auth/me` | sim | perfil: `{ id, email, username, avatar_url, bio, is_admin, is_active, created_at }` |
 | PUT | `/api/v1/auth/profile` | sim | `{ username?, avatar_url?, bio? }` |
 | POST | `/api/v1/auth/avatar` | sim | multipart `file` (imagem) → `{ avatar_url }` |
-| POST | `/api/v1/auth/feedback` | sim | `{ type, content, title? }` → 201 |
+| POST | `/api/v1/feedback` | opcional | `{ type, content (10–1000), title? (≤80) }` → 201. Visitante envia sem autor; rate limit por IP (logado: por conta). |
 | POST | `/api/v1/donations/pix` | opcional | `{ amount, email? }` → 201 `{ donation_id, qr_code, qr_code_base64, expires_at, ... }`. Visitante precisa de `email`. |
 | GET | `/api/v1/donations/{id}` | não | `{ donation_id, status, amount }` — front consulta a cada 4s até sair de `pending` (`useDonationStatus`) |
 | GET | `/api/v1/admin/*` | sim + `is_admin` | users / stats / donations / feedback |

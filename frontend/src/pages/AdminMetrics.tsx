@@ -59,6 +59,7 @@ const SCOPE_LABELS: Record<string, string> = {
   guest_chat: "Chat de visitante",
   auth_chat: "Chat de usuário logado",
   donation: "Geração de Pix",
+  feedback: "Envio de feedback",
 };
 
 const STATUS_LABELS: Record<string, string> = {

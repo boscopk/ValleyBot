@@ -28,14 +28,10 @@ def test_update_profile_db_failure_is_500(client, auth_as, mock_supabase):
     assert r.status_code == 500
 
 
-def test_feedback_created(client, auth_as, mock_supabase):
+def test_old_feedback_endpoint_removed(client, auth_as, mock_supabase):
     auth_as(FAKE_USER)
-    r = client.post(
-        "/api/v1/auth/feedback",
-        json={"type": "bug", "title": "x", "content": "resposta cortada"},
-    )
-    assert r.status_code == 201
-    mock_supabase["create_user_feedback"].assert_awaited()
+    r = client.post("/api/v1/auth/feedback", json={"type": "bug", "content": "resposta cortada"})
+    assert r.status_code in (404, 405)
 
 
 def test_old_donation_endpoint_removed(client, auth_as, mock_supabase):

@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiService, FeedbackPayload, UpdateProfilePayload } from '@/services/api';
+import { ApiError, apiService, FeedbackPayload, UpdateProfilePayload } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 
 /**
@@ -35,6 +35,11 @@ export function useSendFeedback() {
   return useMutation({
     mutationFn: (payload: FeedbackPayload) => apiService.sendFeedback(payload),
     onSuccess: () => toast.success('Feedback enviado, obrigado!'),
-    onError: () => toast.error('Erro ao enviar o feedback.'),
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError && error.status === 429
+          ? error.message
+          : 'Erro ao enviar o feedback.',
+      ),
   });
 }

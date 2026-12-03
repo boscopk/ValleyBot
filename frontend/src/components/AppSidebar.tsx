@@ -38,9 +38,11 @@ import {
   LogIn,
   ShieldCheck,
   HeartHandshake,
+  MessageSquareHeart,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { DonationDialog } from "@/components/DonationDialog";
+import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { useChatHistory, useDeleteChat, useRenameChat } from "@/hooks/useChat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -250,6 +252,16 @@ export function AppSidebar() {
       <SidebarFooter className="p-2">
         <Separator className="mb-2 bg-sidebar-border" />
         <SidebarMenu>
+          <SidebarMenuItem>
+            <FeedbackDialog
+              trigger={
+                <SidebarMenuButton className="w-full justify-start p-3 gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                  <MessageSquareHeart className="h-4 w-4" />
+                  <span>Enviar feedback</span>
+                </SidebarMenuButton>
+              }
+            />
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <DonationDialog
               trigger={

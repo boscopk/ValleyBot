@@ -143,55 +143,6 @@
         ]
       }
     },
-    "/api/v1/auth/feedback": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Registra um feedback do usuário",
-        "operationId": "create_feedback_api_v1_auth_feedback_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Feedback"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Feedback"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente ou inválido"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/chat/send": {
       "post": {
         "tags": [
@@ -1185,6 +1136,56 @@
         }
       }
     },
+    "/api/v1/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Envia um feedback (visitante ou logado)",
+        "description": "Sem `Authorization` o feedback fica sem autor (`user_id` nulo) e o rate limit é por IP; logado, fica ligado ao usuário e o limite é por conta.",
+        "operationId": "create_feedback_api_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitos feedbacks enviados"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -1912,6 +1913,49 @@
           "type": "bug"
         }
       },
+      "FeedbackCreate": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "bug",
+              "feature",
+              "general"
+            ],
+            "title": "Type",
+            "default": "general"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "FeedbackCreate",
+        "description": "Corpo de POST /feedback (visitante ou logado) — validado aqui, não só no front.",
+        "example": {
+          "content": "A resposta parou no meio quando perguntei sobre pesca.",
+          "title": "Resposta cortada",
+          "type": "bug"
+        }
+      },
       "FeedbackUpdateResponse": {
         "properties": {
           "status": {
@@ -2482,6 +2526,10 @@
     {
       "name": "admin",
       "description": "Rotas restritas a administradores (`is_admin` no perfil)."
+    },
+    {
+      "name": "feedback",
+      "description": "Feedback do app (bug, sugestão, comentário). Visitante e logado podem enviar."
     },
     {
       "name": "donations",

@@ -305,7 +305,8 @@ class ApiService {
   }
 
   sendFeedback(payload: FeedbackPayload): Promise<unknown> {
-    return this.request('/auth/feedback', {
+    // Público: visitante também envia (sem token o back registra sem autor).
+    return this.request('/feedback', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
