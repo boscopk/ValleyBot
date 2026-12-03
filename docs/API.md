@@ -54,6 +54,7 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
 | Método | Caminho | Auth | Corpo | Resposta |
 |---|---|---|---|---|
 | POST | `/send` | opcional | `ChatSendRequest` | `ChatSendResponse` |
+| POST | `/import` | obrigatória | `ChatImportRequest` | 201 `ChatImportResponse` |
 | GET | `/history` | obrigatória | — | `ChatHistory[]` |
 | GET | `/messages/{chat_id}` | obrigatória | — | `Message[]` |
 | DELETE | `/history/{chat_id}` | obrigatória | — | `{ message }` |
@@ -72,6 +73,20 @@ O rate limit de visitante responde `429` com header `Retry-After: <segundos>`.
 { "message": "Quais os melhores presentes pra Abigail?", "chat_id": null, "history": null }
 // response
 { "response": "A Abigail adora Ametista, ...", "chat_id": "…uuid…", "guest": false }
+```
+
+**`POST /api/v1/chat/import`** — salva na conta a conversa feita como visitante.
+O front guarda a conversa do visitante no navegador e chama isto logo depois do
+login/cadastro; vira um chat novo no histórico (título gerado pelo LLM a partir
+da 1ª troca). `messages`: 2 a 40 itens `{role: "user"|"assistant", content}`
+(até 2000 caracteres cada), com ao menos uma pergunta e uma resposta (senão
+`400`). Rate limit por usuário (`CHAT_IMPORT_RATE_LIMIT`, padrão `10/hour`).
+
+```jsonc
+// request
+{ "messages": [{ "role": "user", "content": "..." }, { "role": "assistant", "content": "..." }] }
+// response (201)
+{ "chat_id": "…uuid…", "title": "Presentes favoritos da Abigail" }
 ```
 
 ### Conta do usuário — `/api/v1/auth` (todas exigem `Authorization`)
@@ -137,6 +152,7 @@ Dias agrupados no horário de Brasília.
 
 Os schemas completos (campos, tipos, exemplos) estão em `GET /openapi.json` /
 `components.schemas`. Os principais: `ChatSendRequest`, `ChatSendResponse`,
+`ChatImportRequest`, `ChatImportResponse`,
 `MeResponse`, `UserProfile`, `UserProfileUpdate`, `ChatHistory`, `Message`,
 `Feedback`, `Donation`, `DonationPixRequest`, `DonationPixResponse`,
 `DonationStatusResponse`, `SystemStats`.

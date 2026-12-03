@@ -119,6 +119,19 @@ class ChatSendRequest(BaseModel):
     )
 
 
+class ChatImportRequest(BaseModel):
+    """Conversa feita como visitante, importada ao criar conta/entrar. Mesmas
+    regras do `history` de visitante por mensagem (role/tamanho), com até 40
+    mensagens (20 trocas pergunta/resposta)."""
+
+    messages: list[ChatTurn] = Field(..., min_length=2, max_length=40)
+
+
+class ChatImportResponse(BaseModel):
+    chat_id: str
+    title: str
+
+
 class ChatSendResponse(BaseModel):
     response: str
     chat_id: Optional[str] = None

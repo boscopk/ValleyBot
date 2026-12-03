@@ -193,6 +193,59 @@
         ]
       }
     },
+    "/api/v1/chat/import": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Salva na conta uma conversa feita como visitante",
+        "description": "Chamado pelo front logo depois do login/cadastro, com as mensagens que o visitante trocou antes de entrar — vira um chat novo no histórico. Mesmas regras por mensagem do `history` de visitante (role user/assistant, até 2000 caracteres), 2 a 40 mensagens, com pelo menos uma de cada role. Não chama o LLM de resposta (só o de título). Rate limit por usuário.",
+        "operationId": "import_guest_chat_api_v1_chat_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatImportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Conversa sem pergunta ou sem resposta"
+          },
+          "429": {
+            "description": "Rate limit por usuário"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/chat/suggestions": {
       "get": {
         "tags": [
@@ -1395,6 +1448,43 @@
           "updated_at"
         ],
         "title": "ChatHistory"
+      },
+      "ChatImportRequest": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 2,
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ChatImportRequest",
+        "description": "Conversa feita como visitante, importada ao criar conta/entrar. Mesmas\nregras do `history` de visitante por mensagem (role/tamanho), com até 40\nmensagens (20 trocas pergunta/resposta)."
+      },
+      "ChatImportResponse": {
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "title": "Chat Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chat_id",
+          "title"
+        ],
+        "title": "ChatImportResponse"
       },
       "ChatRenameRequest": {
         "properties": {
