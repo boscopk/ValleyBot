@@ -24,6 +24,7 @@ import {
 import { describeError, isAutoRetryable, isRetryable } from '@/lib/errors';
 import { CancelledError, NetworkError } from '@/services/api';
 import { clearPending, loadPending, newClientId, savePending } from '@/lib/pendingMessage';
+import { canEditMessage } from '@/lib/canEditMessage';
 
 // Tentativas automáticas antes de a mensagem ficar com "Tentar de novo".
 // - Sem conexão com o servidor (reiniciando, deploy, acordando no Render):
@@ -85,6 +86,22 @@ const makeLocalMessage = (
   };
 };
 
+/** Edição em andamento: o que restaurar se não der certo. */
+interface EditJob {
+  /** A conversa como estava antes da edição. */
+  snapshot: Message[];
+  /** Posição da pergunta editada em `snapshot`. */
+  index: number;
+  /** Como o back acha a pergunta: id do banco, ou o client_id (mensagem desta sessão). */
+  target: { messageId?: string; clientId?: string };
+}
+
+/** "Edição não aplicada" mostrado embaixo da pergunta restaurada. */
+export interface EditNotice {
+  messageId: string;
+  reason: string;
+}
+
 interface ChatContextValue {
   messages: Message[];
   isLoadingChat: boolean;
@@ -99,6 +116,10 @@ interface ChatContextValue {
   cancelSending: () => void;
   /** Manda de novo uma pergunta cancelada (opcionalmente com texto editado). */
   resendCancelled: (clientId: string, text?: string) => void;
+  /** Troca a pergunta `messageId` pelo texto novo e apaga tudo depois dela. */
+  editMessage: (messageId: string, text: string) => void;
+  editNotice: EditNotice | null;
+  dismissEditNotice: () => void;
   startNewChat: () => void;
   activeChatId: string | null;
   isGuest: boolean;
@@ -152,12 +173,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [isLoadingChat, setIsLoadingChat] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendPhase, setSendPhase] = useState<SendPhase>('idle');
+  const [editNotice, setEditNotice] = useState<EditNotice | null>(null);
   // fila de reenvio automático (por client_id)
   const queueTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const queueTries = useRef(new Map<string, { n: number; since: number }>());
   // envio em andamento (pro botão Parar)
   const activeSend = useRef<{ clientId: string; controller: AbortController } | null>(null);
-  const deliverRef = useRef<(text: string, clientId: string, retry: boolean) => Promise<void>>();
+  const deliverRef = useRef<
+    (text: string, clientId: string, retry: boolean, edit?: EditJob) => Promise<void>
+  >();
   // Qual conversa já está carregada na tela ('guest', 'root' = conversa nova,
   // ou o chat_id). O "continuar de onde parou" espera isso pra não reenviar
   // antes do histórico aparecer.
@@ -227,6 +251,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (authLoading) return;
+    setEditNotice(null);
 
     if (!isAuthenticated) {
       // Visitante: recupera a conversa guardada (recarregou a página, voltou
@@ -327,11 +352,43 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [dequeue, fireQueued]);
 
   /**
+   * Volta a conversa ao que era antes de uma edição que falhou. Logado, confere
+   * com o banco em seguida: num caso raro (o Parar chegou bem quando o back
+   * gravava, ou a resposta se perdeu depois de salva) o banco pode já estar
+   * diferente — aí a tela mostra o que está salvo de verdade.
+   */
+  const restoreEdit = useCallback(
+    (edit: EditJob, clientId: string, reason: string, chatId: string | null) => {
+      messagesRef.current = edit.snapshot;
+      setMessages(edit.snapshot);
+      const target = edit.snapshot[edit.index];
+      setEditNotice(target ? { messageId: target.id, reason } : null);
+      if (!chatId) return;
+      apiService
+        .getChatMessages(chatId)
+        .then((saved) => {
+          if (chatIdRef.current !== chatId || sendingRef.current) return;
+          const applied = saved.some((m) => m.client_id === clientId);
+          if (!applied && saved.length === delivered(edit.snapshot).length) return;
+          messagesRef.current = saved;
+          setMessages(saved);
+          setEditNotice(null);
+          if (applied) toast.success('A edição foi salva.');
+          queryClient.invalidateQueries({ queryKey: qk.chatHistory });
+        })
+        .catch(() => {
+          // só conferência; a tela já está no estado anterior
+        });
+    },
+    [queryClient],
+  );
+
+  /**
    * Envia (ou reenvia) uma mensagem até ter resposta ou desistir.
    * `retry`: a mensagem já está na tela (falhou antes) — só muda o estado dela.
    */
   const deliver = useCallback(
-    async (text: string, clientId: string, retry: boolean) => {
+    async (text: string, clientId: string, retry: boolean, edit?: EditJob) => {
       if (sendingRef.current) return;
       sendingRef.current = true;
       setIsSending(true);
@@ -358,7 +415,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           ];
       messagesRef.current = marked;
       setMessages(marked);
-      savePending({ clientId, text, chatId: sendChatId, guest });
+      // edição não vai pro "continuar de onde parou": reenviar como pergunta
+      // nova no fim da conversa seria outra coisa
+      if (!edit) savePending({ clientId, text, chatId: sendChatId, guest });
       const controller = new AbortController();
       activeSend.current = { clientId, controller };
 
@@ -386,9 +445,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           try {
             // mesmo clientId em toda tentativa: se uma anterior chegou a ser
             // salva, o back devolve ela em vez de responder de novo
-            res = await apiService.sendMessage(
-              text, sendChatId, history, clientId, controller.signal,
-            );
+            res =
+              edit && !guest && sendChatId
+                ? await apiService.editMessage(
+                    sendChatId, edit.target, text, clientId, controller.signal,
+                  )
+                : await apiService.sendMessage(
+                    text, sendChatId, history, clientId, controller.signal,
+                  );
             break;
           } catch (err) {
             if (isCancelled(err) || !isAutoRetryable(err)) throw err;
@@ -435,6 +499,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           }
         }
       } catch (err) {
+        if (edit) {
+          // Edição que não deu certo (IA fora, Parar, rede...): a conversa volta
+          // a ser o que era — ninguém fica com ela cortada por causa de um erro.
+          clearPending(clientId);
+          if (stillHere()) {
+            restoreEdit(
+              edit,
+              clientId,
+              isCancelled(err) ? 'Você parou a resposta.' : describeError(err),
+              guest ? null : sendChatId,
+            );
+          }
+          return;
+        }
         if (isCancelled(err)) {
           // Parar: não é erro. A pergunta fica marcada, com Reenviar/Editar/Descartar.
           clearPending(clientId);
@@ -467,7 +545,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setSendPhase('idle');
       }
     },
-    [isAuthenticated, navigate, queryClient, enqueueRetry, dequeue],
+    [isAuthenticated, navigate, queryClient, enqueueRetry, dequeue, restoreEdit],
   );
   deliverRef.current = deliver;
 
@@ -502,10 +580,46 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [deliver],
   );
 
+  const editMessage = useCallback(
+    (messageId: string, text: string) => {
+      const content = text.trim();
+      if (!content || sendingRef.current) return;
+      const guest = !isAuthenticated;
+      const snapshot = messagesRef.current;
+      const index = snapshot.findIndex((m) => m.id === messageId);
+      const target = snapshot[index];
+      if (!target || !canEditMessage(target, guest)) return;
+
+      // o que estava na fila de reenvio vai ser apagado (ou volta sem a contagem)
+      [...queueTimers.current.keys()].forEach((id) => dequeue(id));
+      const before = snapshot.map((m) => (m.nextRetryAt ? { ...m, nextRetryAt: undefined } : m));
+
+      const fresh = newClientId();
+      const truncated = [
+        ...before.slice(0, index),
+        { ...makeLocalMessage('user', content, target.chat_id), client_id: fresh },
+      ];
+      messagesRef.current = truncated;
+      setMessages(truncated);
+      setEditNotice(null);
+      void deliver(content, fresh, true, {
+        snapshot: before,
+        index,
+        target: target.id.startsWith('local-')
+          ? { clientId: target.client_id ?? undefined }
+          : { messageId: target.id },
+      });
+    },
+    [deliver, dequeue, isAuthenticated],
+  );
+
+  const dismissEditNotice = useCallback(() => setEditNotice(null), []);
+
   const sendMessage = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || sendingRef.current) return;
+      setEditNotice(null);
       // Mandou outra pergunta: a que estava na fila sai dela (senão a resposta
       // antiga chegaria depois da nova, fora de ordem). Continua com o botão.
       if (queueTimers.current.size) {
@@ -587,6 +701,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       discardMessage,
       cancelSending,
       resendCancelled,
+      editMessage,
+      editNotice,
+      dismissEditNotice,
       startNewChat,
       activeChatId: chatId,
       isGuest: !isAuthenticated,
@@ -601,6 +718,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       discardMessage,
       cancelSending,
       resendCancelled,
+      editMessage,
+      editNotice,
+      dismissEditNotice,
       startNewChat,
       chatId,
       isAuthenticated,

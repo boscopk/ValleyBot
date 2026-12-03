@@ -448,6 +448,35 @@ class ApiService {
    * interrompe a geração e não deixa a resposta no histórico (ou apaga, se já
    * tinha salvo). `keepalive` pra sair mesmo se a página fechar em seguida.
    */
+  /**
+   * POST /api/v1/chat/edit — (logado) troca a pergunta `target` pelo texto novo,
+   * apaga o que vinha depois e devolve a resposta nova. O back só altera o banco
+   * depois que a resposta existe; idempotente por `clientId`.
+   */
+  editMessage(
+    chatId: string,
+    target: { messageId?: string; clientId?: string },
+    message: string,
+    clientId: string,
+    signal?: AbortSignal,
+  ): Promise<SendMessageResponse> {
+    return this.request<SendMessageResponse>(
+      '/chat/edit',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          chat_id: chatId,
+          message,
+          client_id: clientId,
+          message_id: target.messageId ?? null,
+          target_client_id: target.clientId ?? null,
+        }),
+      },
+      SEND_TIMEOUT_MS,
+      signal,
+    );
+  }
+
   async cancelSend(clientId: string): Promise<void> {
     await this.request<void>('/chat/cancel', {
       method: 'POST',

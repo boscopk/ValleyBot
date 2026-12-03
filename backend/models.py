@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import UploadFile as FastAPIUploadFile
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator, model_validator
 
 # --------------------------------------------------------------------------- #
 # Usuário / perfil
@@ -131,6 +131,30 @@ class ChatTurn(BaseModel):
 
     role: Literal["user", "assistant"]
     content: str = Field(..., min_length=1, max_length=2000)
+
+
+class ChatEditRequest(BaseModel):
+    chat_id: str = Field(..., description="Conversa da pergunta editada.")
+    message: str = Field(..., min_length=1, max_length=2000, description="Texto novo da pergunta.")
+    client_id: UUID = Field(
+        ...,
+        description="Id novo (gerado pelo front) da pergunta editada — reenviar com o "
+        "mesmo id devolve a resposta já salva, sem refazer a edição.",
+    )
+    message_id: Optional[str] = Field(
+        None, description="Id no banco da pergunta que está sendo editada."
+    )
+    target_client_id: Optional[UUID] = Field(
+        None,
+        description="Alternativa a `message_id`: o `client_id` com que a pergunta "
+        "foi enviada (o front ainda não sabe o id do banco das mensagens desta sessão).",
+    )
+
+    @model_validator(mode="after")
+    def _one_target(self):
+        if not self.message_id and not self.target_client_id:
+            raise ValueError("Informe message_id ou target_client_id")
+        return self
 
 
 class ChatCancelRequest(BaseModel):

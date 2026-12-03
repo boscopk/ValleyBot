@@ -95,6 +95,7 @@ def mock_supabase(monkeypatch):
         "backend.chat.routes.create_user_log": {},
         "backend.chat.routes.delete_chat": True,
         "backend.chat.routes.delete_exchange_by_client_id": None,
+        "backend.chat.routes.replace_chat_tail": "ok",
         "backend.auth.routes.update_profile": {"id": "user-123", "username": "novo"},
         "backend.auth.routes.create_user_log": {},
         "backend.auth.routes.upload_user_avatar": "https://cdn/avatar.png",

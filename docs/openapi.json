@@ -200,6 +200,62 @@
         ]
       }
     },
+    "/api/v1/chat/edit": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Edita uma pergunta já enviada e gera a resposta de novo",
+        "description": "Só logado. Troca a pergunta indicada (`message_id` ou `target_client_id`) pelo texto novo e **apaga tudo que vinha depois dela** na conversa; a resposta é gerada só com o histórico de antes da pergunta. O banco só é alterado depois que a resposta existe, numa transação só (migration 0010): se a IA falhar ou a pessoa clicar em Parar (`POST /chat/cancel` com o `client_id` novo), a conversa fica como estava. Idempotente por `client_id`. Conta no rate limit como um envio.",
+        "operationId": "edit_message_api_v1_chat_edit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatSendResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit atingido (visitante por IP, logado por usuário). Header `Retry-After` indica os segundos."
+          },
+          "403": {
+            "description": "O chat não pertence ao usuário"
+          },
+          "404": {
+            "description": "A pergunta não existe (mais) nesta conversa"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/chat/cancel": {
       "post": {
         "tags": [
@@ -1460,6 +1516,60 @@
           "client_id"
         ],
         "title": "ChatCancelRequest"
+      },
+      "ChatEditRequest": {
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "title": "Chat Id",
+            "description": "Conversa da pergunta editada."
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "description": "Texto novo da pergunta."
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Id",
+            "description": "Id novo (gerado pelo front) da pergunta editada — reenviar com o mesmo id devolve a resposta já salva, sem refazer a edição."
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id",
+            "description": "Id no banco da pergunta que está sendo editada."
+          },
+          "target_client_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Client Id",
+            "description": "Alternativa a `message_id`: o `client_id` com que a pergunta foi enviada (o front ainda não sabe o id do banco das mensagens desta sessão)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "chat_id",
+          "message",
+          "client_id"
+        ],
+        "title": "ChatEditRequest"
       },
       "ChatHistory": {
         "properties": {

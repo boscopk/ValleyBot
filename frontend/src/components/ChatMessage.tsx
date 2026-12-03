@@ -2,7 +2,19 @@ import { useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Ban, Pencil, RotateCw, Send, User, X } from "lucide-react";
+import { AlertCircle, Ban, Pencil, RotateCw, Send, Undo2, User, X } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { shouldWarnOnEdit, skipEditWarning } from "@/lib/editWarning";
 
 interface ChatMessageProps {
   message: string;
@@ -23,6 +35,15 @@ interface ChatMessageProps {
   cancelled?: boolean;
   /** Reenvia; com `text`, reenvia a versão editada. */
   onResend?: (text?: string) => void;
+  /** Pergunta já respondida: lápis pra editar (apaga o que vem depois). */
+  onEdit?: (text: string) => void;
+  /** Quantas mensagens a edição apaga (pro aviso). */
+  editRemoves?: number;
+  /** Lápis desligado (uma resposta está sendo gerada). */
+  editDisabled?: boolean;
+  /** "Edição não aplicada" — a edição falhou e a conversa voltou ao original. */
+  editNotice?: string;
+  onDismissEditNotice?: () => void;
 }
 
 // Tabela larga rola de lado dentro da bolha em vez de empurrar a bolha pra
@@ -78,25 +99,53 @@ export function ChatMessage({
   retryDisabled,
   cancelled,
   onResend,
+  onEdit,
+  editRemoves = 0,
+  editDisabled,
+  editNotice,
+  onDismissEditNotice,
 }: ChatMessageProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message);
+  const [confirming, setConfirming] = useState(false);
+  const [dontAskAgain, setDontAskAgain] = useState(false);
 
   const startEdit = () => {
     setDraft(message);
     setEditing(true);
   };
+  // pergunta parada: reenvia editada; pergunta respondida: edição de verdade
+  const editingAnswered = !cancelled && !!onEdit;
+  const busy = editingAnswered ? editDisabled : retryDisabled;
+  const applyEdit = () => {
+    const text = draft.trim();
+    if (!text) return;
+    setEditing(false);
+    setConfirming(false);
+    if (dontAskAgain) skipEditWarning();
+    onEdit?.(text);
+  };
   const submitEdit = () => {
     const text = draft.trim();
-    if (!text || retryDisabled) return;
-    setEditing(false);
-    onResend?.(text);
+    if (!text || busy) return;
+    if (!editingAnswered) {
+      setEditing(false);
+      onResend?.(text);
+      return;
+    }
+    // o aviso só aparece na hora de enviar (dá pra escrever com calma antes)
+    if (editRemoves > 0 && shouldWarnOnEdit()) {
+      setDontAskAgain(false);
+      setConfirming(true);
+      return;
+    }
+    applyEdit();
   };
 
   return (
     <div
       className={cn(
-        "flex gap-3 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300",
+        "group flex gap-3 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300",
         isUser ? "flex-row-reverse" : "flex-row",
       )}
     >
@@ -147,7 +196,7 @@ export function ChatMessage({
               <button
                 type="button"
                 onClick={submitEdit}
-                disabled={!draft.trim() || retryDisabled}
+                disabled={!draft.trim() || busy}
                 className={primaryBtn}
               >
                 <Send className="h-3 w-3" />
@@ -246,10 +295,83 @@ export function ChatMessage({
           </div>
         )}
 
+        {editNotice && !editing && (
+          <div
+            role="status"
+            className="mt-2 flex max-w-full items-start gap-1.5 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+          >
+            <Undo2 className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span>
+              Edição não aplicada — a conversa voltou ao que era. {editNotice}
+            </span>
+            {onDismissEditNotice && (
+              <button
+                type="button"
+                onClick={onDismissEditNotice}
+                aria-label="Fechar aviso"
+                className="-m-1 ml-1 shrink-0 rounded p-1 hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         {timestamp && !failed && !cancelled && !editing && (
-          <span className="text-xs text-muted-foreground mt-1 px-1">
-            {timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </span>
+          <div className="mt-1 flex items-center gap-1 px-1">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={startEdit}
+                disabled={editDisabled}
+                title={editDisabled ? "Espere a resposta terminar pra editar" : "Editar pergunta"}
+                aria-label="Editar pergunta"
+                className={cn(
+                  "-my-1 rounded-md p-1.5 text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent",
+                  // com mouse: só aparece passando por cima da mensagem;
+                  // no celular (sem hover) fica sempre visível
+                  "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100",
+                )}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
+        )}
+
+        {onEdit && (
+          <AlertDialog open={confirming} onOpenChange={setConfirming}>
+            <AlertDialogContent className="w-[calc(100%-1.5rem)] max-w-md rounded-xl">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Editar esta pergunta?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {editRemoves === 1
+                    ? "A resposta que vem depois dela vai ser apagada"
+                    : `As ${editRemoves} mensagens que vêm depois dela vão ser apagadas`}{" "}
+                  e não dá pra recuperar. Se a nova resposta falhar, a conversa fica como está.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <Checkbox
+                  checked={dontAskAgain}
+                  onCheckedChange={(v) => setDontAskAgain(v === true)}
+                />
+                Não mostrar de novo
+              </label>
+              <AlertDialogFooter className="gap-2">
+                <AlertDialogCancel className="mt-0">Voltar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={applyEdit}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Apagar e enviar
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </div>
     </div>
