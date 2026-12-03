@@ -108,14 +108,14 @@ def test_import_rolls_back_when_messages_fail(client, auth_as, mock_llm, mock_su
     auth_as(FAKE_USER)
     mock_supabase["create_messages_bulk"].return_value = False
     r = client.post(IMPORT, json=body())
-    assert r.status_code == 500
+    assert r.status_code == 503
     mock_supabase["delete_chat"].assert_awaited_once_with("chat-1")
 
 
-def test_import_chat_creation_error_is_500(client, auth_as, mock_llm, mock_supabase):
+def test_import_chat_creation_error_is_503(client, auth_as, mock_llm, mock_supabase):
     auth_as(FAKE_USER)
     mock_supabase["create_imported_chat"].return_value = ("error", None)
-    assert client.post(IMPORT, json=body()).status_code == 500
+    assert client.post(IMPORT, json=body()).status_code == 503
     mock_supabase["create_messages_bulk"].assert_not_awaited()
 
 

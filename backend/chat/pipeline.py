@@ -9,6 +9,7 @@ import re
 from typing import Iterable
 
 from backend import telemetry
+from backend.errors import AppError
 from backend.llm import get_llm
 from backend.rag import retrieve
 from backend.rag.retrieval import Snippet
@@ -89,8 +90,35 @@ def _format_context(snippets: list[Snippet]) -> tuple[str, list[str]]:
     return _clamp_words("\n\n---\n\n".join(blocks), 700), sources
 
 
+class AnswerUnavailable(AppError):
+    """O LLM não respondeu (todos os provedores falharam, timeout ou resposta
+    vazia). Vira 503 `llm_unavailable` — NUNCA uma resposta "Desculpe..." com
+    status 200: essa era salva no histórico como se fosse a resposta do bot e
+    o usuário não tinha como tentar de novo."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            503,
+            "llm_unavailable",
+            "A IA está sobrecarregada ou fora do ar agora. Tente de novo em alguns segundos.",
+            retryable=True,
+        )
+
+
+async def _retrieve_safely(user_message: str) -> list[Snippet]:
+    """Busca na base; se o Pinecone falhar, segue sem contexto em vez de
+    derrubar a resposta inteira (fica registrado na telemetria)."""
+    try:
+        return await retrieve(user_message)
+    except Exception as e:  # noqa: BLE001
+        print(f"[pipeline] busca na base falhou, seguindo sem contexto: {e}")
+        telemetry.note(rag_error=True)
+        return []
+
+
 async def generate_response(user_message: str, history: list[dict] | None = None) -> str:
-    """Gera a resposta do assistente para uma mensagem, dado o histórico da conversa."""
+    """Gera a resposta do assistente para uma mensagem, dado o histórico da conversa.
+    Levanta `AnswerUnavailable` se o LLM não responder."""
     if is_greeting(user_message):
         telemetry.note(greeting=True)
         return "Olá! Como posso ajudar na sua fazenda hoje?"
@@ -99,7 +127,7 @@ async def generate_response(user_message: str, history: list[dict] | None = None
     max_tokens = 350 if mode == "objective" else 900
 
     try:
-        snippets = await retrieve(user_message)
+        snippets = await _retrieve_safely(user_message)
         top = max(snippets, key=lambda s: s.score, default=None)
         telemetry.note(
             rag_top_score=round(top.score, 4) if top else None,
@@ -135,16 +163,19 @@ Tarefa:
         used = telemetry.pop_llm_used() or {"llm_provider": llm.name, "used_fallback": False}
         telemetry.note(**used)
         if not answer:
-            return "Desculpe, não consegui gerar uma resposta agora. Pode tentar de novo?"
+            raise AnswerUnavailable()
 
         if sources and mode != "objective":
             answer += "\n\n---\n*Fontes:* " + "; ".join(sources[:3])
         return answer
 
-    except Exception as e:  # noqa: BLE001 — degradação graciosa para o usuário
+    except AnswerUnavailable:
+        telemetry.note(error=True)
+        raise
+    except Exception as e:  # noqa: BLE001
         print(f"[pipeline] erro ao gerar resposta: {e}")
         telemetry.note(error=True)
-        return "Desculpe, tive um problema ao processar sua mensagem. Pode tentar novamente?"
+        raise AnswerUnavailable() from e
 
 
 def _fallback_title(user_message: str) -> str:

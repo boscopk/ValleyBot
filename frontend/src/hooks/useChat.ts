@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { describeError } from '@/lib/errors';
 
 import { apiService, ChatHistory } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,7 +30,7 @@ export function useDeleteChat() {
       );
       toast.success('Conversa excluída.');
     },
-    onError: () => toast.error('Erro ao excluir a conversa.'),
+    onError: (e) => toast.error(describeError(e, 'Não foi possível excluir a conversa.')),
   });
 }
 
@@ -59,6 +60,6 @@ export function useRenameChat() {
         (prev ?? []).map((c) => (c.id === id ? { ...c, title } : c)),
       );
     },
-    onError: () => toast.error('Erro ao renomear a conversa.'),
+    onError: (e) => toast.error(describeError(e, 'Não foi possível renomear a conversa.')),
   });
 }

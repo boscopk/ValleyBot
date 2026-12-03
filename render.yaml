@@ -5,7 +5,10 @@ services:
     plan: free
     rootDir: .
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    # --timeout-graceful-shutdown: no restart/deploy, para de aceitar conexão
+    # nova e dá até 25s pras requisições em andamento terminarem (resposta do
+    # LLM incluída) antes de matar o processo.
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --timeout-graceful-shutdown 25
     # Monorepo: não redeploya o backend quando só o front/docs mudam.
     buildFilter:
       ignoredPaths:

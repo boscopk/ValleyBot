@@ -10,6 +10,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from backend.errors import db_error
 from backend.auth.security import get_current_active_user_optional
 from backend.db.supabase import create_user_feedback, create_user_log
 from backend.models import Feedback, FeedbackCreate
@@ -44,7 +45,7 @@ async def create_feedback(
         content=payload.content.strip(),
     )
     if not fb:
-        raise HTTPException(status_code=500, detail="Erro ao enviar o feedback")
+        raise db_error("enviar o feedback")
     if user_id:
         await create_user_log(user_id, "create_feedback")
     return fb

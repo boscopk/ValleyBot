@@ -43,6 +43,10 @@ class Settings:
     GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")
     GROQ_MODEL: str = os.getenv("GROQ_MODEL", "").strip()
     LLM_FALLBACK_PROVIDER: str = os.getenv("LLM_FALLBACK_PROVIDER", "groq").strip().lower()
+    # Tempo máximo de cada provedor antes de desistir dele (e cair no fallback).
+    # Sem isso os SDKs esperam até minutos (timeout padrão + retries internos) e
+    # o usuário ficava vendo "pensando..." sem fim.
+    LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "25"))
 
     # --- RAG ---
     # pinecone (padrão): modelo hospedado pelo Pinecone, processo leve, 5M

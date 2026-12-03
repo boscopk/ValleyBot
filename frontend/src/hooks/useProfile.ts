@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ApiError, apiService, FeedbackPayload, UpdateProfilePayload } from '@/services/api';
+import { apiService, FeedbackPayload, UpdateProfilePayload } from '@/services/api';
+import { describeError } from '@/lib/errors';
 import { useAuth } from '@/contexts/AuthContext';
 
 /**
@@ -15,7 +16,7 @@ export function useUpdateProfile() {
       await refreshProfile();
       toast.success('Perfil atualizado!');
     },
-    onError: () => toast.error('Erro ao atualizar o perfil.'),
+    onError: (e) => toast.error(describeError(e, 'Não foi possível atualizar o perfil.')),
   });
 }
 
@@ -27,7 +28,7 @@ export function useUploadAvatar() {
       await refreshProfile();
       toast.success('Foto atualizada!');
     },
-    onError: () => toast.error('Erro ao enviar a foto.'),
+    onError: (e) => toast.error(describeError(e, 'Não foi possível enviar a foto.')),
   });
 }
 
@@ -35,11 +36,6 @@ export function useSendFeedback() {
   return useMutation({
     mutationFn: (payload: FeedbackPayload) => apiService.sendFeedback(payload),
     onSuccess: () => toast.success('Feedback enviado, obrigado!'),
-    onError: (error) =>
-      toast.error(
-        error instanceof ApiError && error.status === 429
-          ? error.message
-          : 'Erro ao enviar o feedback.',
-      ),
+    onError: (e) => toast.error(describeError(e, 'Não foi possível enviar o feedback.')),
   });
 }

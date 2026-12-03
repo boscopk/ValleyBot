@@ -1,7 +1,8 @@
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
-import { User } from "lucide-react";
+import { AlertCircle, RotateCw, User, X } from "lucide-react";
 
 interface ChatMessageProps {
   message: string;
@@ -9,6 +10,15 @@ interface ChatMessageProps {
   timestamp?: Date;
   /** Junimo desta conversa (mesma cor do item no sidebar). */
   assistantAvatar: string;
+  /** Mensagem do usuário que não foi entregue: mostra o motivo e as ações. */
+  /** `nextRetryAt`: está na fila, o app tenta de novo sozinho nesse horário. */
+  failed?: { error: string; retryable: boolean; nextRetryAt?: number };
+  /** Aguardando resposta (fica levemente apagada). */
+  sending?: boolean;
+  onRetry?: () => void;
+  onDiscard?: () => void;
+  /** Bloqueia "Tentar de novo" enquanto outra mensagem está sendo enviada. */
+  retryDisabled?: boolean;
 }
 
 // Classes do @tailwindcss/typography ajustadas pro tamanho de uma bolha de
@@ -25,11 +35,28 @@ const markdownClasses = cn(
   "first:[&>*]:mt-0 last:[&>*]:mb-0",
 );
 
+/** " Tentando de novo sozinho em 18s." — atualiza a cada segundo. */
+function RetryCountdown({ at }: { at: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = Math.max(0, Math.ceil((at - now) / 1000));
+  const when = s >= 60 ? `${Math.floor(s / 60)}min${s % 60 ? ` ${s % 60}s` : ""}` : `${s}s`;
+  return <> Tentando de novo sozinho em {when}.</>;
+}
+
 export function ChatMessage({
   message,
   isUser,
   timestamp,
   assistantAvatar,
+  failed,
+  sending,
+  onRetry,
+  onDiscard,
+  retryDisabled,
 }: ChatMessageProps) {
   return (
     <div
@@ -58,6 +85,8 @@ export function ChatMessage({
             isUser
               ? "bg-chat-user text-chat-user-foreground rounded-br-md"
               : "bg-chat-bot text-chat-bot-foreground rounded-bl-md border-wood-bevel",
+            sending && "opacity-70",
+            failed && "opacity-60 ring-2 ring-destructive/50",
           )}
         >
           {isUser ? (
@@ -69,7 +98,45 @@ export function ChatMessage({
           )}
         </div>
 
-        {timestamp && (
+        {failed && (
+          <div
+            role="alert"
+            className="mt-2 flex max-w-full flex-col items-end gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-right"
+          >
+            <p className="flex items-start gap-1.5 text-xs text-destructive">
+              <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+              <span>
+                Não enviada. {failed.error}
+                {failed.nextRetryAt && <RetryCountdown at={failed.nextRetryAt} />}
+              </span>
+            </p>
+            <div className="flex gap-2">
+              {failed.retryable && onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  disabled={retryDisabled}
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-smooth hover:brightness-110 disabled:opacity-50"
+                >
+                  <RotateCw className="h-3 w-3" />
+                  {failed.nextRetryAt ? "Tentar agora" : "Tentar de novo"}
+                </button>
+              )}
+              {onDiscard && (
+                <button
+                  type="button"
+                  onClick={onDiscard}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-3 w-3" />
+                  Descartar
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {timestamp && !failed && (
           <span className="text-xs text-muted-foreground mt-1 px-1">
             {timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>

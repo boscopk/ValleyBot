@@ -17,6 +17,8 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
+from backend.errors import db_error
+
 from backend.auth.security import get_current_active_user_optional
 from backend.config import settings
 from backend.db.supabase import create_donation, get_donation, update_donation
@@ -111,7 +113,7 @@ async def create_pix_donation(
     donation_id = str(uuid.uuid4())
     user_id = current_user["id"] if current_user else None
     if not await create_donation(donation_id, user_id, amount):
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Erro ao registrar a doação")
+        raise db_error("registrar a doação")
 
     try:
         order = await mp.create_pix_order(
@@ -128,11 +130,11 @@ async def create_pix_donation(
     except Exception as e:  # noqa: BLE001
         print(f"[donations] erro ao criar Pix: {e}")
         await update_donation(donation_id, {"status": "failed"})
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Não foi possível gerar o Pix agora")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O Mercado Pago não respondeu e o Pix não foi gerado. Tente de novo em alguns segundos.")
 
     if not pix["qr_code"]:
         await update_donation(donation_id, {"status": "failed"})
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Não foi possível gerar o Pix agora")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O Mercado Pago não respondeu e o Pix não foi gerado. Tente de novo em alguns segundos.")
 
     await update_donation(
         donation_id,

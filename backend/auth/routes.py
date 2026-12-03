@@ -8,6 +8,7 @@ em /feedback (backend/feedback/routes.py), aberto também a visitante.
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
 from backend.auth.avatar import AvatarTooLarge, read_limited, sniff_image
+from backend.errors import db_error
 from backend.auth.security import get_current_active_user
 from backend.db.supabase import (
     create_user_log,
@@ -50,7 +51,7 @@ async def update_my_profile(
         current_user["id"], data.model_dump(exclude_unset=True, mode="json")
     )
     if not updated:
-        raise HTTPException(status_code=500, detail="Erro ao atualizar perfil")
+        raise db_error("atualizar seu perfil")
     await create_user_log(current_user["id"], "update_profile")
     return updated
 
@@ -89,7 +90,7 @@ async def upload_avatar(
     mime, ext = kind
     url = await upload_user_avatar(user_id, content, mime, ext)
     if not url:
-        raise HTTPException(status_code=500, detail="Erro ao fazer upload do avatar")
+        raise db_error("salvar sua foto")
     await update_profile(user_id, {"avatar_url": url})
     await create_user_log(user_id, "upload_avatar")
     return {"avatar_url": url}

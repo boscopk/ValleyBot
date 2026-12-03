@@ -11,16 +11,18 @@ from backend.auth.security import (
 from backend.chat.pipeline import generate_chat_title, generate_response
 from backend.chat.suggestions import get_suggestions
 from backend.config import settings
+from backend.errors import AppError, db_error
 from backend.db.supabase import (
     create_chat,
     create_imported_chat,
-    create_message,
     create_messages_bulk,
     create_user_log,
     delete_chat,
     get_chat_by_import_id,
+    get_exchange_by_client_id,
     get_chat_messages,
     get_user_chats,
+    insert_messages,
     update_chat,
     update_user_stats,
 )
@@ -52,18 +54,20 @@ _CHAT_403 = {status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao
 
 
 async def _answer(message: str, history, *, is_guest: bool, user_id: Optional[str]) -> str:
-    """generate_response + evento de uso pro painel admin."""
+    """generate_response + evento de uso pro painel admin (gravado também
+    quando o LLM falha — é o que alimenta "Saúde da IA")."""
     ev = telemetry.begin()
     started = time.perf_counter()
-    answer = await generate_response(message, history=history)
-    telemetry.record_chat(
-        ev,
-        question=message,
-        is_guest=is_guest,
-        user_id=user_id,
-        latency_ms=int((time.perf_counter() - started) * 1000),
-    )
-    return answer
+    try:
+        return await generate_response(message, history=history)
+    finally:
+        telemetry.record_chat(
+            ev,
+            question=message,
+            is_guest=is_guest,
+            user_id=user_id,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+        )
 
 
 async def _assert_owns_chat(user_id: str, chat_id: str) -> None:
@@ -102,9 +106,19 @@ async def send_message(
         assistant_response = await _answer(message, guest_history, is_guest=True, user_id=None)
         return {"response": assistant_response, "chat_id": None, "guest": True}
 
-    # 2) Usuário autenticado → rate limit por usuário (conta é grátis e trivial
-    # de criar; sem isso não tinha limite nenhum aqui, só o de visitante por IP)
+    # 2) Usuário autenticado
     user_id = current_user["id"]
+    client_id = str(payload.client_id) if payload.client_id else None
+
+    # Reenvio de uma mensagem que já foi respondida e salva (a conexão caiu
+    # antes da resposta chegar, a página recarregou...): devolve a mesma, sem
+    # gastar LLM nem rate limit e sem gravar de novo.
+    if client_id:
+        done = await get_exchange_by_client_id(user_id, client_id)
+        if done:
+            return {"response": done["response"], "chat_id": done["chat_id"], "guest": False}
+
+    # Rate limit por usuário (conta é grátis e trivial de criar).
     enforce_auth_chat_limit(user_id)
     chat_id = payload.chat_id
 
@@ -112,40 +126,51 @@ async def send_message(
     if is_new_chat:
         db_history: List[Dict[str, str]] = []
     else:
-        # chat_id veio do front (ex.: cache local) — confirma que existe e é do
-        # usuário antes de tentar continuar; senão o insert de mensagem quebra
-        # lá na frente com uma FK violation confusa em vez de um erro claro.
+        # chat_id veio do front — confirma que é do usuário antes de continuar.
         await _assert_owns_chat(user_id, chat_id)
         prior = await get_chat_messages(chat_id) or []
         db_history = [{"role": m["role"], "content": m["content"]} for m in prior]
-        await update_chat(chat_id=chat_id, last_message=message)
 
+    # Se o LLM falhar, AnswerUnavailable (503) sobe daqui e NADA é gravado.
     assistant_response = await _answer(message, db_history, is_guest=False, user_id=user_id)
 
     if is_new_chat:
-        # Só agora (depois da resposta) dá pra resumir a troca inteira num
-        # título curto, em vez de só copiar o começo da mensagem do usuário.
+        # Só agora (depois da resposta) dá pra resumir a troca num título curto.
         title = await generate_chat_title(message, assistant_response)
         new_chat = await create_chat(
             user_id=user_id, title=title, season="spring", day=1, last_message=message
         )
         if not new_chat:
-            raise HTTPException(status_code=500, detail="Erro ao criar novo chat")
+            raise db_error("criar a conversa")
         chat_id = new_chat["id"]
+
+    # Pergunta + resposta num INSERT só: nunca sobra pergunta sem resposta.
+    saved = await insert_messages(
+        chat_id,
+        user_id,
+        [
+            {"role": "user", "content": message, "client_id": client_id},
+            {"role": "assistant", "content": assistant_response},
+        ],
+    )
+    if saved == "duplicate":
+        # Outra requisição com o mesmo client_id terminou primeiro (retry
+        # simultâneo): descarta o que esta criou e devolve a que valeu.
+        if is_new_chat:
+            await delete_chat(chat_id)
+        done = await get_exchange_by_client_id(user_id, client_id) if client_id else None
+        if done:
+            return {"response": done["response"], "chat_id": done["chat_id"], "guest": False}
+        raise db_error("salvar a mensagem")
+    if saved != "ok":
+        if is_new_chat:
+            await delete_chat(chat_id)
+        raise db_error("salvar a mensagem")
+
+    if is_new_chat:
         await update_user_stats(user_id, increment_sessions=1)
-
-    user_message = await create_message(
-        chat_id=chat_id, user_id=user_id, role="user", content=message
-    )
-    if not user_message:
-        raise HTTPException(status_code=500, detail="Erro ao salvar mensagem")
-
-    assistant_message = await create_message(
-        chat_id=chat_id, user_id=user_id, role="assistant", content=assistant_response
-    )
-    if not assistant_message:
-        raise HTTPException(status_code=500, detail="Erro ao salvar resposta")
-
+    else:
+        await update_chat(chat_id=chat_id, last_message=message)
     await update_user_stats(user_id, increment_messages=2)
     await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
 
@@ -204,14 +229,14 @@ async def import_guest_chat(
         # Outra requisição com o mesmo import_id ganhou a corrida.
         return {"chat_id": chat["id"], "title": chat.get("title") or ""}
     if outcome != "created" or not chat:
-        raise HTTPException(status_code=500, detail="Erro ao criar chat")
+        raise db_error("salvar a conversa")
     chat_id = chat["id"]
 
     # Um INSERT só (atômico). Se falhar, apaga o chat — libera o import_id pro
     # front tentar de novo sem deixar um chat vazio pra trás.
     if not await create_messages_bulk(chat_id, user_id, [t.model_dump() for t in turns]):
         await delete_chat(chat_id)
-        raise HTTPException(status_code=500, detail="Erro ao salvar a conversa")
+        raise db_error("salvar a conversa")
 
     await update_user_stats(user_id, increment_messages=len(turns), increment_sessions=1)
     await create_user_log(user_id, "import_guest_chat", {"chat_id": chat_id, "messages": len(turns)})
@@ -266,7 +291,7 @@ async def rename_chat_history(
     await _assert_owns_chat(current_user["id"], chat_id)
     updated = await update_chat(chat_id=chat_id, title=data.title.strip())
     if not updated:
-        raise HTTPException(status_code=500, detail="Erro ao renomear chat")
+        raise db_error("renomear a conversa")
     await create_user_log(current_user["id"], "rename_chat", {"chat_id": chat_id})
     return updated
 
@@ -279,7 +304,7 @@ async def rename_chat_history(
 async def delete_chat_history(chat_id: str, current_user=Depends(get_current_active_user)):
     await _assert_owns_chat(current_user["id"], chat_id)
     if not await delete_chat(chat_id):
-        raise HTTPException(status_code=500, detail="Erro ao excluir chat")
+        raise db_error("excluir a conversa")
     await create_user_log(current_user["id"], "delete_chat", {"chat_id": chat_id})
     return {"message": "Chat excluído com sucesso"}
 

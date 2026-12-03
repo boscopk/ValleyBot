@@ -57,8 +57,17 @@ class SlidingWindowLimiter:
             self._hits[key] = hits
 
 
-guest_chat_limiter = SlidingWindowLimiter(settings.GUEST_RATE_LIMIT)
-auth_chat_limiter = SlidingWindowLimiter(settings.AUTH_RATE_LIMIT)
+guest_chat_limiter = SlidingWindowLimiter(
+    settings.GUEST_RATE_LIMIT,
+    detail=(
+        "Você atingiu o limite de perguntas de visitante por hora. "
+        "Crie uma conta grátis pra continuar agora, ou espere um pouco."
+    ),
+)
+auth_chat_limiter = SlidingWindowLimiter(
+    settings.AUTH_RATE_LIMIT,
+    detail="Você mandou muitas perguntas na última hora. Espere um pouco e tente de novo.",
+)
 feedback_limiter = SlidingWindowLimiter(
     settings.FEEDBACK_RATE_LIMIT,
     detail="Muitos feedbacks enviados. Tente de novo mais tarde.",

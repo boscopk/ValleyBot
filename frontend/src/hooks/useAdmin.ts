@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { describeError } from '@/lib/errors';
 
 import { apiService, Feedback } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,7 +57,7 @@ export function useUpdateFeedbackStatus() {
       );
       toast.success('Status atualizado.');
     },
-    onError: () => toast.error('Erro ao atualizar o status.'),
+    onError: (e) => toast.error(describeError(e, 'Não foi possível atualizar o status.')),
   });
 }
 

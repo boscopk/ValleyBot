@@ -40,7 +40,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 
 | Método | Caminho | Auth | Notas |
 |---|---|---|---|
-| POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history? }` → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
+| POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history?, client_id? }` (idempotente por `client_id`) → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
 | POST | `/api/v1/chat/import` | sim | `{ import_id (uuid), messages: [{role, content}] }` (2–40), idempotente por `import_id` → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
 | GET | `/api/v1/chat/history` | sim | `ChatHistory[]` (tem `season`, `day`, `last_message`, `updated_at`) |
 | GET | `/api/v1/chat/messages/{chat_id}` | sim | `Message[]` — campo de data é **`timestamp`** (não `created_at`) |
@@ -54,7 +54,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 | GET | `/api/v1/admin/*` | sim + `is_admin` | users / stats / donations / feedback |
 | GET | `/` , `/health` | não | fora do `/api/v1` |
 
-Erros: `{ "detail": "..." }` (ou lista, em `422`).
+Erros: `{ detail (PT-BR, pronto pra mostrar), code, retryable, error_id? }` — ver `../docs/API.md#erros`. No front, `ApiError`/`NetworkError` (`services/api.ts`) e `describeError` (`lib/errors.ts`).
 
 ## Histórico da refatoração
 
@@ -122,6 +122,28 @@ Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
   histórico com "Criar conta grátis".
 - `ChatProvider` agora envolve também o sidebar ("Nova Conversa" usa
   `startNewChat`, que limpa a conversa de visitante).
+
+### Robustez do envio e erros (2026-12-03)
+- Toda chamada tem timeout (`fetchWithTimeout`: 30s padrão, 90s no envio, 60s
+  avatar). Falha sem resposta vira `NetworkError` (`offline`/`timeout`/
+  `unreachable`); resposta de erro vira `ApiError` (`status`, `code`,
+  `retryable`, `errorId`, `retryAfter`). Mensagem pro usuário: sempre
+  `describeError(err, fallback)`, nunca texto genérico.
+- Envio (`ChatContext.deliver`): cada mensagem ganha um `client_id`; retry
+  automático com o mesmo `client_id` — sem conexão (`NetworkError`): até ~2 min
+  com espera crescente (offline espera o evento `online`); erro temporário do
+  servidor (`retryable`, ex. 503 da IA): 3x em 3/8/15s; 429 nunca. Se ainda
+  falhar e for `retryable`, entra numa **fila**: tenta sozinho em 20s/40s/60s/2min...
+  por até 15 min (contagem na bolha, `Message.nextRetryAt`; volta da internet
+  dispara na hora; mandar outra pergunta tira a antiga da fila). Fora disso a mensagem fica
+  na tela como "Não enviada. <motivo>" com "Tentar de novo"/"Descartar"
+  (`ChatMessage`). `ThinkingIndicator` mostra "servidor acordando" após 8s de
+  uma tentativa, "sem conexão, tentando de novo" ou "problema temporário do
+  nosso lado, tentando de novo" na espera entre tentativas.
+- Pendente em `localStorage` (`lib/pendingMessage.ts`, 15 min): se a página
+  recarregar no meio, o `ChatContext` reenvia com o mesmo `client_id` — o back
+  devolve a resposta salva se já tinha respondido, sem duplicar.
+- `ping()` no `/health` ao abrir o app pra acordar o Render (plano free).
 
 ## Rodando o back-end localmente (para testar o front)
 

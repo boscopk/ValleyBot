@@ -12,7 +12,7 @@ import { useNavigate, useMatch } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { apiService, ApiError, Message } from '@/services/api';
+import { apiService, ApiError, Message, SendMessageResponse } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { qk } from '@/lib/queryKeys';
 import {
@@ -21,6 +21,41 @@ import {
   loadGuestChat,
   saveGuestChat,
 } from '@/lib/guestChat';
+import { describeError, isAutoRetryable, isRetryable } from '@/lib/errors';
+import { NetworkError } from '@/services/api';
+import { clearPending, loadPending, newClientId, savePending } from '@/lib/pendingMessage';
+
+// Tentativas automáticas antes de a mensagem ficar com "Tentar de novo".
+// - Sem conexão com o servidor (reiniciando, deploy, acordando no Render):
+//   insiste por até ~2 min, espaçando — um restart leva de segundos a ~1 min.
+// - O servidor respondeu com erro temporário (IA ou banco fora): 3 vezes. Se a
+//   IA continua fora depois disso, insistir só prende a pessoa na espera.
+const NETWORK_RETRY_DELAYS_MS = [2000, 3000, 5000, 8000, 10000, 15000];
+const NETWORK_RETRY_BUDGET_MS = 120_000;
+const SERVER_RETRY_DELAYS_MS = [3000, 8000, 15000];
+// Se mesmo assim não deu, a mensagem NÃO fica esperando um clique: entra numa
+// fila e o app tenta de novo sozinho, cada vez mais espaçado, por até 15 min
+// (o mesmo prazo da mensagem pendente). A pessoa vê a contagem e pode tentar
+// agora ou descartar; quando o serviço voltar, a resposta aparece sozinha.
+const QUEUE_RETRY_DELAYS_MS = [20_000, 40_000, 60_000, 120_000];
+const QUEUE_WINDOW_MS = 15 * 60 * 1000;
+// A partir daqui o indicador avisa que o servidor pode estar acordando.
+const SLOW_AFTER_MS = 8000;
+
+/** O que mostrar enquanto espera a resposta. */
+export type SendPhase = 'idle' | 'waiting' | 'slow' | 'reconnecting' | 'retrying';
+
+/** Espera `ms`, ou até a internet voltar se o navegador está offline. */
+const waitBeforeRetry = (ms: number, offline: boolean) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(t);
+      window.removeEventListener('online', done);
+      resolve();
+    };
+    const t = setTimeout(done, offline ? Math.max(ms, 15000) : ms);
+    if (offline) window.addEventListener('online', done);
+  });
 
 // Mesmo limite do back (ChatSendRequest.history). Sem cortar, a 11ª pergunta
 // de um visitante voltava 422.
@@ -47,14 +82,23 @@ interface ChatContextValue {
   messages: Message[];
   isLoadingChat: boolean;
   isSending: boolean;
+  sendPhase: SendPhase;
   sendMessage: (text: string) => Promise<void>;
+  /** Reenvia uma mensagem que falhou (mesmo client_id: o back não duplica). */
+  retryMessage: (clientId: string) => void;
+  /** Tira da tela uma mensagem que falhou. */
+  discardMessage: (clientId: string) => void;
   startNewChat: () => void;
   activeChatId: string | null;
   isGuest: boolean;
 }
 
+// Só o que foi de fato respondido entra no histórico/contexto (nunca uma
+// mensagem que falhou ou ainda está esperando resposta).
+const delivered = (msgs: Message[]) => msgs.filter((m) => !m.status);
+
 const toTurns = (msgs: Message[]) =>
-  msgs.map((m) => ({
+  delivered(msgs).map((m) => ({
     role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
     content: m.content,
   }));
@@ -75,6 +119,16 @@ const ChatContext = createContext<ChatContextValue | undefined>(undefined);
  *   o rate limit (`429` + `Retry-After`). A conversa fica no navegador
  *   (`lib/guestChat`) e, quando a pessoa entra/cria conta, é importada pra
  *   conta (`POST /chat/import`) e vira o primeiro chat do histórico.
+ *
+ * Robustez do envio (ninguém fica preso nem perde o que digitou):
+ * - timeout em toda chamada; erro de rede/servidor fora/IA sobrecarregada é
+ *   tentado de novo sozinho (com aviso "Reconectando..."); se ainda assim não
+ *   der, a mensagem fica na tela com o motivo e "Tentar de novo";
+ * - cada mensagem tem um `client_id`; reenviar nunca duplica (o back devolve
+ *   a resposta já salva — migration 0009);
+ * - a mensagem sem resposta fica guardada no navegador (`lib/pendingMessage`):
+ *   recarregou, fechou a aba, o servidor caiu? Ao voltar, ela é reenviada
+ *   sozinha — continua de onde parou.
  */
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -86,24 +140,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoadingChat, setIsLoadingChat] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [sendPhase, setSendPhase] = useState<SendPhase>('idle');
+  // fila de reenvio automático (por client_id)
+  const queueTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const queueTries = useRef(new Map<string, { n: number; since: number }>());
+  const deliverRef = useRef<(text: string, clientId: string, retry: boolean) => Promise<void>>();
+  // Qual conversa já está carregada na tela ('guest', 'root' = conversa nova,
+  // ou o chat_id). O "continuar de onde parou" espera isso pra não reenviar
+  // antes do histórico aparecer.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const messagesRef = useRef<Message[]>([]);
+  messagesRef.current = messages;
+  const chatIdRef = useRef<string | null>(chatId);
+  chatIdRef.current = chatId;
+  const sendingRef = useRef(false);
+  const resumed = useRef(false);
   // quando acabamos de criar o chat, evita um reload que sobrescreveria o
   // estado que já tem a conversa.
   const skipNextLoad = useRef<string | null>(null);
   // importação da conversa de visitante em andamento (não limpar a tela)
   const importing = useRef(false);
 
-  // Atualizar/fechar a aba enquanto uma mensagem está em trânsito cancela a
-  // requisição no navegador — o cliente nunca fica sabendo da resposta (nem
-  // do chat_id, se for uma conversa nova). Avisa antes de deixar isso acontecer.
+  // Acorda o back logo que o site abre (plano free do Render dorme).
   useEffect(() => {
-    if (!isSending) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [isSending]);
+    void apiService.ping();
+  }, []);
 
   // Acabou de entrar com uma conversa de visitante guardada → salva na conta.
   // Declarado ANTES do efeito de carregar o chat: os dois rodam no mesmo
@@ -142,8 +203,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (permanent) clearGuestChat();
         toast.error(
           permanent
-            ? 'Não foi possível salvar a conversa de visitante na sua conta.'
-            : 'Não deu pra salvar a conversa agora — vamos tentar de novo quando você voltar.',
+            ? `Não foi possível salvar a conversa de visitante: ${describeError(err)}`
+            : `Não deu pra salvar a conversa agora (${describeError(err)}) — vamos tentar de novo quando você voltar.`,
         );
       })
       .finally(() => {
@@ -160,28 +221,34 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setMessages(
         (loadGuestChat()?.turns ?? []).map((t) => makeLocalMessage(t.role, t.content)),
       );
+      setLoadedKey('guest');
       return;
     }
 
     if (!chatId) {
-      if (!importing.current) setMessages([]);
+      if (!importing.current && !sendingRef.current) setMessages([]);
+      setLoadedKey('root');
       return;
     }
 
     if (skipNextLoad.current === chatId) {
       skipNextLoad.current = null;
+      setLoadedKey(chatId);
       return;
     }
 
     let cancelled = false;
+    setLoadedKey(null);
     setIsLoadingChat(true);
     apiService
       .getChatMessages(chatId)
       .then((msgs) => {
-        if (!cancelled) setMessages(msgs);
+        if (cancelled) return;
+        setMessages(msgs);
+        setLoadedKey(chatId);
       })
-      .catch(() => {
-        if (!cancelled) toast.error('Erro ao carregar a conversa.');
+      .catch((err) => {
+        if (!cancelled) toast.error(`Não foi possível abrir a conversa: ${describeError(err)}`);
       })
       .finally(() => {
         if (!cancelled) setIsLoadingChat(false);
@@ -192,61 +259,251 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
   }, [authLoading, isAuthenticated, chatId]);
 
-  const sendMessage = useCallback(
-    async (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed || isSending) return;
+  /** Tira a mensagem da fila (clicou, descartou, mandou outra...). */
+  const dequeue = useCallback((clientId: string, forget = true) => {
+    clearTimeout(queueTimers.current.get(clientId));
+    queueTimers.current.delete(clientId);
+    if (forget) queueTries.current.delete(clientId);
+  }, []);
 
-      const userMsg = makeLocalMessage('user', trimmed, chatId);
-      const historyBefore = messages;
-      setMessages((prev) => [...prev, userMsg]);
+  /** Tenta agora uma mensagem da fila (se ainda estiver na tela, falhada). */
+  const fireQueued = useCallback((clientId: string) => {
+    queueTimers.current.delete(clientId);
+    const msg = messagesRef.current.find((m) => m.client_id === clientId);
+    if (!msg || msg.status !== 'failed') return;
+    if (sendingRef.current) {
+      // outra mensagem está indo agora: tenta logo depois
+      queueTimers.current.set(clientId, setTimeout(() => fireQueued(clientId), 3000));
+      return;
+    }
+    void deliverRef.current?.(msg.content, clientId, true);
+  }, []);
+
+  /** Agenda a próxima tentativa automática; devolve quando (ou undefined se o
+   * prazo da fila acabou — aí só pelo botão). */
+  const enqueueRetry = useCallback(
+    (clientId: string): number | undefined => {
+      const now = Date.now();
+      const t = queueTries.current.get(clientId) ?? { n: 0, since: now };
+      const delay = QUEUE_RETRY_DELAYS_MS[Math.min(t.n, QUEUE_RETRY_DELAYS_MS.length - 1)];
+      if (now + delay - t.since > QUEUE_WINDOW_MS) {
+        queueTries.current.delete(clientId);
+        return undefined;
+      }
+      queueTries.current.set(clientId, { n: t.n + 1, since: t.since });
+      dequeue(clientId, false);
+      queueTimers.current.set(clientId, setTimeout(() => fireQueued(clientId), delay));
+      return now + delay;
+    },
+    [dequeue, fireQueued],
+  );
+
+  // internet voltou → não espera a contagem
+  useEffect(() => {
+    const onOnline = () => [...queueTimers.current.keys()].forEach((id) => {
+      dequeue(id, false);
+      fireQueued(id);
+    });
+    window.addEventListener('online', onOnline);
+    const timers = queueTimers.current;
+    return () => {
+      window.removeEventListener('online', onOnline);
+      timers.forEach((t) => clearTimeout(t));
+      timers.clear();
+    };
+  }, [dequeue, fireQueued]);
+
+  /**
+   * Envia (ou reenvia) uma mensagem até ter resposta ou desistir.
+   * `retry`: a mensagem já está na tela (falhou antes) — só muda o estado dela.
+   */
+  const deliver = useCallback(
+    async (text: string, clientId: string, retry: boolean) => {
+      if (sendingRef.current) return;
+      sendingRef.current = true;
       setIsSending(true);
+      setSendPhase('waiting');
+
+      const guest = !isAuthenticated;
+      const sendChatId = guest ? null : chatIdRef.current;
+      // contexto do visitante: só o que já foi respondido antes desta mensagem
+      const history = guest
+        ? toTurns(messagesRef.current.filter((m) => m.client_id !== clientId)).slice(
+            -GUEST_HISTORY_MAX,
+          )
+        : undefined;
+
+      const marked = retry
+        ? messagesRef.current.map((m) =>
+            m.client_id === clientId
+              ? { ...m, status: 'sending' as const, error: undefined, nextRetryAt: undefined }
+              : m,
+          )
+        : [
+            ...messagesRef.current,
+            { ...makeLocalMessage('user', text, sendChatId), client_id: clientId, status: 'sending' as const },
+          ];
+      messagesRef.current = marked;
+      setMessages(marked);
+      savePending({ clientId, text, chatId: sendChatId, guest });
+
+      // "Tá demorando" só depois de SLOW_AFTER_MS *desta* tentativa.
+      let slowTimer: ReturnType<typeof setTimeout> | undefined;
+      const startAttempt = () => {
+        clearTimeout(slowTimer);
+        setSendPhase('waiting');
+        slowTimer = setTimeout(
+          () => setSendPhase((p) => (p === 'waiting' ? 'slow' : p)),
+          SLOW_AFTER_MS,
+        );
+      };
+      // A pessoa trocou de conversa enquanto esperava? Aí a resposta não é
+      // pendurada na conversa errada (ela fica salva no back de qualquer jeito).
+      const stillHere = () => guest || chatIdRef.current === sendChatId;
 
       try {
-        const guestHistory = !isAuthenticated
-          ? toTurns(historyBefore).slice(-GUEST_HISTORY_MAX)
-          : undefined;
+        let res: SendMessageResponse | undefined;
+        const started = Date.now();
+        let netTries = 0;
+        let serverTries = 0;
+        for (;;) {
+          startAttempt();
+          try {
+            // mesmo clientId em toda tentativa: se uma anterior chegou a ser
+            // salva, o back devolve ela em vez de responder de novo
+            res = await apiService.sendMessage(text, sendChatId, history, clientId);
+            break;
+          } catch (err) {
+            if (!isAutoRetryable(err)) throw err;
+            let delay: number;
+            if (err instanceof NetworkError) {
+              delay = NETWORK_RETRY_DELAYS_MS[Math.min(netTries++, NETWORK_RETRY_DELAYS_MS.length - 1)];
+              if (Date.now() - started + delay > NETWORK_RETRY_BUDGET_MS) throw err;
+              setSendPhase('reconnecting');
+            } else {
+              if (serverTries >= SERVER_RETRY_DELAYS_MS.length) throw err;
+              delay = SERVER_RETRY_DELAYS_MS[serverTries++];
+              setSendPhase('retrying');
+            }
+            clearTimeout(slowTimer);
+            await waitBeforeRetry(delay, err instanceof NetworkError && err.kind === 'offline');
+          }
+        }
+        if (!res) return;
+        clearPending(clientId);
+        queueTries.current.delete(clientId);
 
-        const res = await apiService.sendMessage(
-          trimmed,
-          isAuthenticated ? chatId ?? null : null,
-          guestHistory,
-        );
-
-        const assistantMsg = makeLocalMessage(
-          'assistant',
-          res.response,
-          res.chat_id ?? chatId,
-        );
-        setMessages((prev) => [...prev, assistantMsg]);
-        if (!isAuthenticated) {
-          saveGuestChat(toTurns([...historyBefore, userMsg, assistantMsg]));
+        if (stillHere()) {
+          const next = [
+            ...messagesRef.current.map((m) =>
+              m.client_id === clientId
+                ? { ...m, status: undefined, error: undefined, chat_id: res!.chat_id ?? m.chat_id }
+                : m,
+            ),
+            makeLocalMessage('assistant', res.response, res.chat_id ?? sendChatId),
+          ];
+          messagesRef.current = next;
+          setMessages(next);
+          if (guest) saveGuestChat(toTurns(next));
         }
 
-        if (isAuthenticated) {
+        if (!guest) {
           queryClient.invalidateQueries({ queryKey: qk.chatHistory });
-          if (res.chat_id && res.chat_id !== chatId) {
+          if (res.chat_id && res.chat_id !== sendChatId && stillHere()) {
             skipNextLoad.current = res.chat_id;
             navigate(`/chat/${res.chat_id}`, { replace: true });
           }
         }
       } catch (err) {
-        setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
-        if (err instanceof ApiError && err.status === 429) {
-          toast.error(
-            `Limite de mensagens de visitante atingido. Tente de novo em ${
-              err.retryAfter ?? 60
-            }s.`,
-          );
-        } else {
-          toast.error('Erro ao enviar mensagem.');
-        }
+        const canRetry = isRetryable(err);
+        // erro definitivo (ex.: mensagem inválida): não adianta reenviar depois
+        if (!canRetry) clearPending(clientId);
+        const nextRetryAt = canRetry && stillHere() ? enqueueRetry(clientId) : undefined;
+        const failed = messagesRef.current.map((m) =>
+          m.client_id === clientId
+            ? { ...m, status: 'failed' as const, error: describeError(err), retryable: canRetry, nextRetryAt }
+            : m,
+        );
+        messagesRef.current = failed;
+        setMessages(failed);
       } finally {
+        clearTimeout(slowTimer);
+        sendingRef.current = false;
         setIsSending(false);
+        setSendPhase('idle');
       }
     },
-    [isAuthenticated, chatId, isSending, messages, navigate, queryClient],
+    [isAuthenticated, navigate, queryClient, enqueueRetry],
   );
+  deliverRef.current = deliver;
+
+  const sendMessage = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || sendingRef.current) return;
+      // Mandou outra pergunta: a que estava na fila sai dela (senão a resposta
+      // antiga chegaria depois da nova, fora de ordem). Continua com o botão.
+      if (queueTimers.current.size) {
+        [...queueTimers.current.keys()].forEach((id) => dequeue(id));
+        const next = messagesRef.current.map((m) =>
+          m.nextRetryAt ? { ...m, nextRetryAt: undefined } : m,
+        );
+        messagesRef.current = next;
+        setMessages(next);
+      }
+      await deliver(trimmed, newClientId(), false);
+    },
+    [deliver, dequeue],
+  );
+
+  const retryMessage = useCallback(
+    (clientId: string) => {
+      dequeue(clientId, false);
+      const msg = messagesRef.current.find((m) => m.client_id === clientId);
+      if (msg) void deliver(msg.content, clientId, true);
+    },
+    [deliver, dequeue],
+  );
+
+  const discardMessage = useCallback((clientId: string) => {
+    dequeue(clientId);
+    clearPending(clientId);
+    const next = messagesRef.current.filter((m) => m.client_id !== clientId);
+    messagesRef.current = next;
+    setMessages(next);
+  }, [dequeue]);
+
+  // Continua de onde parou: mensagem enviada que ficou sem resposta (página
+  // recarregada, aba fechada, servidor caiu) é reenviada sozinha, no mesmo
+  // lugar, com o mesmo client_id — se o back já tinha respondido, só devolve.
+  useEffect(() => {
+    if (authLoading || resumed.current || importing.current) return;
+    const p = loadPending();
+    if (!p) {
+      resumed.current = true;
+      return;
+    }
+    if (p.guest !== !isAuthenticated) {
+      // era de visitante e agora está logado (a importação cuida da conversa)
+      // ou o contrário: não reenvia.
+      clearPending();
+      resumed.current = true;
+      return;
+    }
+    if (!p.guest && (p.chatId ?? null) !== chatId) {
+      navigate(p.chatId ? `/chat/${p.chatId}` : '/', { replace: true });
+      return;
+    }
+    const target = p.guest ? 'guest' : p.chatId ?? 'root';
+    if (loadedKey !== target) return;
+
+    resumed.current = true;
+    if (messagesRef.current.some((m) => m.client_id === p.clientId)) {
+      clearPending(); // já estava salva e carregou junto com a conversa
+      return;
+    }
+    void deliver(p.text, p.clientId, false);
+  }, [authLoading, isAuthenticated, chatId, loadedKey, navigate, deliver]);
 
   const startNewChat = useCallback(() => {
     setMessages([]);
@@ -259,7 +516,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       messages,
       isLoadingChat,
       isSending,
+      sendPhase,
       sendMessage,
+      retryMessage,
+      discardMessage,
       startNewChat,
       activeChatId: chatId,
       isGuest: !isAuthenticated,
@@ -268,7 +528,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       messages,
       isLoadingChat,
       isSending,
+      sendPhase,
       sendMessage,
+      retryMessage,
+      discardMessage,
       startNewChat,
       chatId,
       isAuthenticated,
