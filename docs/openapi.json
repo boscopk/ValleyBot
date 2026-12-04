@@ -1065,7 +1065,8 @@
         "tags": [
           "admin"
         ],
-        "summary": "Lacunas da base: perguntas em que a busca não achou nada relevante",
+        "summary": "Lacunas da base: perguntas do jogo em que a busca não achou nada relevante",
+        "description": "`kind`: `gap` (padrão — lacunas reais), `conversa` (sobre o bot/o chat), `fora` (fora do tema) ou `all`. `search_query` é a pergunta como foi buscada (reescrita com o contexto da conversa).",
         "operationId": "knowledge_gaps_api_v1_admin_metrics_gaps_get",
         "security": [
           {
@@ -1095,6 +1096,22 @@
               "minimum": 1,
               "default": 50,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gap",
+                "conversa",
+                "fora",
+                "all"
+              ],
+              "type": "string",
+              "default": "gap",
+              "title": "Kind"
             }
           }
         ],
@@ -2324,6 +2341,32 @@
           "is_guest": {
             "type": "boolean",
             "title": "Is Guest"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "gap",
+              "conversa",
+              "fora"
+            ],
+            "title": "Kind",
+            "default": "gap"
+          },
+          "classified": {
+            "type": "boolean",
+            "title": "Classified",
+            "default": true
+          },
+          "search_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Query"
           }
         },
         "type": "object",

@@ -390,6 +390,10 @@ class KnowledgeGap(BaseModel):
     rag_top_score: Optional[float] = None
     rag_top_title: Optional[str] = None
     is_guest: bool
+    kind: Literal["gap", "conversa", "fora"] = "gap"
+    # False: evento de antes da classificação (pode ser continuação de conversa)
+    classified: bool = True
+    search_query: Optional[str] = None
 
 
 class SystemStats(BaseModel):

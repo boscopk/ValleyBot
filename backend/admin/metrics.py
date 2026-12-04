@@ -158,17 +158,38 @@ def donations_summary(donations: Iterable[dict[str, Any]]) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 # Lacunas da base
 # --------------------------------------------------------------------------- #
-def knowledge_gaps(events: Iterable[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
-    gaps = [
-        {
-            "created_at": e.get("created_at"),
-            "question": e.get("question"),
-            "rag_top_score": e.get("rag_top_score"),
-            "rag_top_title": e.get("rag_top_title"),
-            "is_guest": bool(e.get("is_guest")),
-        }
-        for e in events
-        if e.get("event") == "chat" and e.get("low_context") and e.get("question")
-    ]
+def _gap_kind(e: dict[str, Any]) -> str | None:
+    """'gap' (lacuna real), 'conversa', 'fora' — ou None (não entra na lista)."""
+    if e.get("event") != "chat" or not e.get("question"):
+        return None
+    kind = e.get("question_kind")
+    if kind in ("conversa", "fora"):
+        return kind
+    return "gap" if e.get("low_context") else None
+
+
+def knowledge_gaps(
+    events: Iterable[dict[str, Any]], limit: int, kind: str = "gap"
+) -> list[dict[str, Any]]:
+    """Perguntas pro painel "Lacunas da base". `kind`: gap (padrão), conversa,
+    fora ou all. Eventos de antes da classificação (question_kind null) que
+    eram lacuna continuam aparecendo como gap, marcados `classified: false`."""
+    gaps = []
+    for e in events:
+        k = _gap_kind(e)
+        if k is None or (kind != "all" and k != kind):
+            continue
+        gaps.append(
+            {
+                "created_at": e.get("created_at"),
+                "question": e.get("question"),
+                "rag_top_score": e.get("rag_top_score"),
+                "rag_top_title": e.get("rag_top_title"),
+                "is_guest": bool(e.get("is_guest")),
+                "kind": k,
+                "classified": e.get("question_kind") is not None,
+                "search_query": e.get("search_query"),
+            }
+        )
     gaps.sort(key=lambda g: g["created_at"] or "", reverse=True)
     return gaps[:limit]

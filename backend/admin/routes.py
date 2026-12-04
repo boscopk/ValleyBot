@@ -1,5 +1,5 @@
 """Rotas administrativas. Exigem usuário logado **e** `is_admin` no perfil."""
-from typing import List, Optional
+from typing import Literal, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
@@ -109,7 +109,7 @@ async def update_feedback(
 # --------------------------------------------------------------------------- #
 _EVENT_COLS = (
     "created_at,event,is_guest,scope,llm_provider,used_fallback,error,"
-    "latency_ms,rag_top_score,rag_top_title,low_context,question"
+    "latency_ms,rag_top_score,rag_top_title,low_context,question,question_kind,search_query"
 )
 _DONATION_COLS = "amount,status,user_id,created_at,updated_at"
 
@@ -161,13 +161,19 @@ async def donation_metrics(admin: dict = Depends(get_current_admin_user)):
 @router.get(
     "/metrics/gaps",
     response_model=List[KnowledgeGap],
-    summary="Lacunas da base: perguntas em que a busca não achou nada relevante",
+    summary="Lacunas da base: perguntas do jogo em que a busca não achou nada relevante",
+    description=(
+        "`kind`: `gap` (padrão — lacunas reais), `conversa` (sobre o bot/o chat), "
+        "`fora` (fora do tema) ou `all`. `search_query` é a pergunta como foi buscada "
+        "(reescrita com o contexto da conversa)."
+    ),
     responses=_403,
 )
 async def knowledge_gaps(
     admin: dict = Depends(get_current_admin_user),
     days: int = Query(30, ge=1, le=180),
     limit: int = Query(50, ge=1, le=200),
+    kind: Literal["gap", "conversa", "fora", "all"] = Query("gap"),
 ):
     events = await fetch_rows("usage_events", _EVENT_COLS, since=_since(days))
-    return metrics.knowledge_gaps(events, limit)
+    return metrics.knowledge_gaps(events, limit, kind)

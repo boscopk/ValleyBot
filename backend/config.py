@@ -65,8 +65,13 @@ class Settings:
     EMBEDDING_DIMENSIONS: int = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
     RAG_TOP_K: int = int(os.getenv("RAG_TOP_K", "5"))
     # Abaixo desse score (melhor trecho), a pergunta conta como "lacuna da base"
-    # no painel admin. Calibrado pro llama-text-embed-v2: acertos ficam ~0.40+.
-    RAG_GAP_SCORE: float = float(os.getenv("RAG_GAP_SCORE", "0.38"))
+    # no painel admin, e só páginas a partir dele viram "Fonte:" na resposta.
+    # Calibrado pro llama-text-embed-v2 com os dados reais (dez/2026): páginas
+    # certas ficam ~0.36+; abaixo de ~0.33 costuma ser página errada.
+    RAG_GAP_SCORE: float = float(os.getenv("RAG_GAP_SCORE", "0.35"))
+    # Teto da chamada que entende a mensagem (reescrita + tipo) antes da busca.
+    # Passou disso, segue com a mensagem original — nunca trava a resposta.
+    UNDERSTAND_TIMEOUT_SECONDS: float = float(os.getenv("UNDERSTAND_TIMEOUT_SECONDS", "8"))
     # Grava eventos de uso (tabela usage_events) pro painel admin.
     USAGE_EVENTS_ENABLED: bool = _bool("USAGE_EVENTS_ENABLED", True)
 

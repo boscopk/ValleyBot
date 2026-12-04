@@ -180,6 +180,9 @@ export interface DonationMetrics {
   by_month: Array<{ month: string; paid: number; amount: number }>;
 }
 
+/** Filtro de GET /admin/metrics/gaps: lacunas reais, sobre o bot/a conversa, fora do tema. */
+export type GapKind = 'gap' | 'conversa' | 'fora';
+
 /** GET /api/v1/admin/metrics/gaps — perguntas sem trecho relevante na base. */
 export interface KnowledgeGap {
   created_at: string | null;
@@ -187,6 +190,11 @@ export interface KnowledgeGap {
   rag_top_score: number | null;
   rag_top_title: string | null;
   is_guest: boolean;
+  kind: GapKind;
+  /** false = de antes da classificação (pode ser só continuação de conversa) */
+  classified: boolean;
+  /** a pergunta como foi buscada (reescrita com o contexto da conversa) */
+  search_query: string | null;
 }
 
 /** Retorno de GET /api/v1/admin/users — mais rico que o `User` de /auth/me. */
@@ -574,8 +582,10 @@ class ApiService {
     return this.request<DonationMetrics>('/admin/metrics/donations');
   }
 
-  getAdminKnowledgeGaps(days: number, limit = 50): Promise<KnowledgeGap[]> {
-    return this.request<KnowledgeGap[]>(`/admin/metrics/gaps?days=${days}&limit=${limit}`);
+  getAdminKnowledgeGaps(days: number, kind: GapKind = 'gap', limit = 50): Promise<KnowledgeGap[]> {
+    return this.request<KnowledgeGap[]>(
+      `/admin/metrics/gaps?days=${days}&limit=${limit}&kind=${kind}`,
+    );
   }
 
   getAdminFeedback(status?: string): Promise<Feedback[]> {

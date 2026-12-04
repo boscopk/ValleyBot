@@ -11,6 +11,6 @@ export const qk = {
   adminUsageMetrics: (days: number) => ['admin', 'metrics', 'usage', days] as const,
   adminAIMetrics: (days: number) => ['admin', 'metrics', 'ai', days] as const,
   adminDonationMetrics: ['admin', 'metrics', 'donations'] as const,
-  adminGaps: (days: number) => ['admin', 'metrics', 'gaps', days] as const,
+  adminGaps: (days: number, kind: string) => ['admin', 'metrics', 'gaps', days, kind] as const,
   donationStatus: (id: string) => ['donations', 'status', id] as const,
 };

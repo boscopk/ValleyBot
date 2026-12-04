@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Ban, Pencil, RotateCw, Send, Undo2, User, X } from "lucide-react";
+import { AlertCircle, Ban, BookOpen, Pencil, RotateCw, Send, Undo2, User, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { shouldWarnOnEdit, skipEditWarning } from "@/lib/editWarning";
+import { splitSources, type AnswerSource } from "@/lib/answerSources";
 
 interface ChatMessageProps {
   message: string;
@@ -49,6 +50,8 @@ interface ChatMessageProps {
 // Tabela larga rola de lado dentro da bolha em vez de empurrar a bolha pra
 // fora da tela (no celular uma tabela de 4 colunas já não cabe).
 const markdownComponents: Components = {
+  // links (ex.: "Fonte: [Vincent](wiki)") abrem em outra aba, sem tirar a pessoa do chat
+  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
   table: ({ node: _node, ...props }) => (
     <div className="-mx-1 my-2 overflow-x-auto px-1">
       <table {...props} className="my-0 min-w-full" />
@@ -74,6 +77,34 @@ const markdownClasses = cn(
   "prose-pre:my-2 prose-pre:rounded-md prose-pre:bg-black/80 prose-pre:text-white",
   "first:[&>*]:mt-0 last:[&>*]:mb-0",
 );
+
+/** Rodapé da bolha com as páginas da wiki usadas na resposta — discreto,
+ * separado do texto, links abrem em outra aba. */
+function SourcesFooter({ sources }: { sources: AnswerSource[] }) {
+  return (
+    <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-current/10 pt-2 text-[11px] leading-snug opacity-60">
+      <BookOpen className="h-3 w-3 shrink-0" aria-hidden />
+      <span className="sr-only">Fonte:</span>
+      {sources.map((s, i) => (
+        <span key={`${s.label}-${i}`} className="inline-flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden>·</span>}
+          {s.url ? (
+            <a
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-current/30 underline-offset-2 transition-smooth hover:decoration-current"
+            >
+              {s.label}
+            </a>
+          ) : (
+            <span>{s.label}</span>
+          )}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 /** " Tentando de novo sozinho em 18s." — atualiza a cada segundo. */
 function RetryCountdown({ at }: { at: number }) {
@@ -108,6 +139,7 @@ export function ChatMessage({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message);
   const [confirming, setConfirming] = useState(false);
+  const answer = isUser ? null : splitSources(message);
   const [dontAskAgain, setDontAskAgain] = useState(false);
 
   const startEdit = () => {
@@ -219,11 +251,14 @@ export function ChatMessage({
           {isUser ? (
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{message}</p>
           ) : (
-            <div className={markdownClasses}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                {message}
-              </ReactMarkdown>
-            </div>
+            <>
+              <div className={markdownClasses}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                  {answer!.body}
+                </ReactMarkdown>
+              </div>
+              {answer!.sources.length > 0 && <SourcesFooter sources={answer!.sources} />}
+            </>
           )}
         </div>
         )}
