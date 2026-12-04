@@ -24,7 +24,7 @@ from backend.config import settings
 from backend.db.supabase import create_donation, get_donation, update_donation
 from backend.models import DonationPixRequest, DonationPixResponse, DonationStatusResponse
 from backend.payments import mercadopago as mp
-from backend.rate_limit import enforce_donation_limit
+from backend.rate_limit import enforce_donation_limit, enforce_donation_status_limit
 
 router = APIRouter(prefix="/donations", tags=["donations"])
 
@@ -154,7 +154,8 @@ async def create_pix_donation(
     description="O front consulta até sair de 'pending'. O id é um UUID aleatório.",
     responses={404: {"description": "Doação não encontrada"}},
 )
-async def donation_status(donation_id: str):
+async def donation_status(donation_id: str, request: Request):
+    enforce_donation_status_limit(request)
     donation = await get_donation(_parse_uuid(donation_id))
     if not donation:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Doação não encontrada")

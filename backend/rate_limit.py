@@ -11,9 +11,23 @@ CF-Connecting-IP é preenchido pelo Cloudflare e ele recusa requisição que ten
 forjá-lo, então produção usa CLIENT_IP_HEADER=cf-connecting-ip. A opção
 "x-forwarded-for" (com XFF_TRUSTED_HOPS contado pela direita) fica pra outros
 ambientes; no Render a cadeia é "cliente, cloudflare, proxy interno" (hops=3).
+
+IPv6: a chave do limite é a rede /64 do visitante, não o endereço exato.
+Qualquer conexão IPv6 de casa recebe um /64 inteiro (2^64 endereços) e pode
+trocar de endereço a cada requisição — por endereço exato, o limite não valia
+nada e cada endereço novo ocupava memória.
+
+Memória: chaves sem acesso dentro da janela são apagadas de tempos em tempos
+(antes nunca eram — muitos IPs diferentes enchiam a RAM do servidor free).
+
+Teto global de visitantes: além do limite por IP, a soma de TODOS os visitantes
+tem um teto (GUEST_GLOBAL_PER_MINUTE / _PER_HOUR). Muitas máquinas juntas não
+conseguem esgotar a cota diária da IA: passado o teto, visitante recebe 429 e
+quem tem conta continua sendo atendido.
 """
 from __future__ import annotations
 
+import ipaddress
 import threading
 import time
 
@@ -40,11 +54,30 @@ class SlidingWindowLimiter:
         self.detail = detail
         self._hits: dict[str, list[float]] = {}
         self._lock = threading.Lock()
+        self._next_sweep = 0.0
+
+    def _sweep(self, now: float, cutoff: float) -> None:
+        """Apaga chaves sem acesso dentro da janela. Roda no máx. 1x/min (ou na
+        hora, se o dicionário crescer demais)."""
+        if now < self._next_sweep and len(self._hits) < _SWEEP_AT_KEYS:
+            return
+        self._next_sweep = now + 60
+        for k in [k for k, v in self._hits.items() if not v or v[-1] <= cutoff]:
+            del self._hits[k]
+
+    def release(self, key: str) -> None:
+        """Devolve o último acesso contado (a requisição acabou barrada por
+        outro limite e não chegou a usar nada)."""
+        with self._lock:
+            hits = self._hits.get(key)
+            if hits:
+                hits.pop()
 
     def check(self, key: str) -> None:
         now = time.monotonic()
         cutoff = now - self.window
         with self._lock:
+            self._sweep(now, cutoff)
             hits = [t for t in self._hits.get(key, ()) if t > cutoff]
             if len(hits) >= self.max_hits:
                 retry = int(hits[0] + self.window - now) + 1
@@ -57,6 +90,9 @@ class SlidingWindowLimiter:
             self._hits[key] = hits
 
 
+# Acima disso, varre na hora (não espera o minuto).
+_SWEEP_AT_KEYS = 50_000
+
 guest_chat_limiter = SlidingWindowLimiter(
     settings.GUEST_RATE_LIMIT,
     detail=(
@@ -64,6 +100,14 @@ guest_chat_limiter = SlidingWindowLimiter(
         "Crie uma conta grátis pra continuar agora, ou espere um pouco."
     ),
 )
+_GLOBAL_DETAIL = (
+    "Muita gente usando o ValleyBot como visitante agora. Crie uma conta grátis "
+    "pra continuar sem espera, ou tente de novo em instantes."
+)
+guest_global_minute = SlidingWindowLimiter(
+    f"{settings.GUEST_GLOBAL_PER_MINUTE}/minute", detail=_GLOBAL_DETAIL
+)
+guest_global_hour = SlidingWindowLimiter(f"{settings.GUEST_GLOBAL_PER_HOUR}/hour", detail=_GLOBAL_DETAIL)
 auth_chat_limiter = SlidingWindowLimiter(
     settings.AUTH_RATE_LIMIT,
     detail="Você mandou muitas perguntas na última hora. Espere um pouco e tente de novo.",
@@ -79,6 +123,14 @@ donation_limiter = SlidingWindowLimiter(
 avatar_limiter = SlidingWindowLimiter(
     settings.AVATAR_RATE_LIMIT,
     detail="Muitas trocas de foto. Tente de novo mais tarde.",
+)
+# Botão Parar e consulta de status do Pix: baratos, mas públicos e cada um vai
+# ao banco/ocupa memória — limite folgado, só pra não virar alvo de enxurrada.
+cancel_limiter = SlidingWindowLimiter(
+    settings.CANCEL_RATE_LIMIT, detail="Muitos cancelamentos seguidos. Espere um pouco."
+)
+donation_status_limiter = SlidingWindowLimiter(
+    settings.DONATION_STATUS_RATE_LIMIT, detail="Muitas consultas seguidas. Espere um pouco."
 )
 chat_import_limiter = SlidingWindowLimiter(
     settings.CHAT_IMPORT_RATE_LIMIT,
@@ -105,12 +157,52 @@ def client_ip(request: Request) -> str:
     return value or peer
 
 
-def enforce_guest_chat_limit(request: Request) -> None:
+def ip_bucket(ip: str) -> str:
+    """Chave de rate limit pro IP: IPv4 inteiro; IPv6 pela rede /64 (o que uma
+    conexão de casa recebe — trocar de endereço dentro dela não fura o limite)."""
     try:
-        guest_chat_limiter.check(f"guest_chat:{client_ip(request)}")
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.IPv6Network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def _ip_key(request: Request) -> str:
+    return ip_bucket(client_ip(request))
+
+
+def enforce_guest_chat_limit(request: Request) -> None:
+    key = f"guest_chat:{_ip_key(request)}"
+    try:
+        guest_chat_limiter.check(key)
     except HTTPException:
         telemetry.record_rate_limited("guest_chat", is_guest=True)
         raise
+    # Teto somando todos os visitantes (a pergunta barrada aqui não conta no
+    # limite individual da pessoa — ela não usou nada).
+    checked = []
+    try:
+        for lim in (guest_global_minute, guest_global_hour):
+            lim.check("all")
+            checked.append(lim)
+    except HTTPException:
+        guest_chat_limiter.release(key)
+        for lim in checked:
+            lim.release("all")
+        telemetry.record_rate_limited("guest_global", is_guest=True)
+        raise
+
+
+def enforce_cancel_limit(request: Request, user_id: str | None) -> None:
+    cancel_limiter.check(f"cancel:user:{user_id}" if user_id else f"cancel:ip:{_ip_key(request)}")
+
+
+def enforce_donation_status_limit(request: Request) -> None:
+    donation_status_limiter.check(f"donation_status:{_ip_key(request)}")
 
 
 def enforce_auth_chat_limit(user_id: str) -> None:
@@ -122,7 +214,7 @@ def enforce_auth_chat_limit(user_id: str) -> None:
 
 
 def enforce_feedback_limit(request: Request, user_id: str | None) -> None:
-    key = f"feedback:user:{user_id}" if user_id else f"feedback:ip:{client_ip(request)}"
+    key = f"feedback:user:{user_id}" if user_id else f"feedback:ip:{_ip_key(request)}"
     try:
         feedback_limiter.check(key)
     except HTTPException:
@@ -132,7 +224,7 @@ def enforce_feedback_limit(request: Request, user_id: str | None) -> None:
 
 def enforce_donation_limit(request: Request) -> None:
     try:
-        donation_limiter.check(f"donation:{client_ip(request)}")
+        donation_limiter.check(f"donation:{_ip_key(request)}")
     except HTTPException:
         telemetry.record_rate_limited("donation", is_guest=True)
         raise

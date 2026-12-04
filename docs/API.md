@@ -85,7 +85,10 @@ Nenhum erro devolve stack trace ou texto em inglês.
 **`POST /api/v1/chat/send`** — o endpoint principal.
 
 - **Visitante** (sem `Authorization`): resposta efêmera, nada é salvo. Sujeito a
-  rate limit por IP (`GUEST_RATE_LIMIT`, padrão `20/hour`). O front pode enviar
+  rate limit por IP (`GUEST_RATE_LIMIT`, padrão `20/hour`; IPv6 conta pela
+  rede /64, pra trocar de endereço não furar o limite) e a um **teto somando
+  todos os visitantes** (`GUEST_GLOBAL_PER_MINUTE`/`_PER_HOUR`, padrão 30/600) —
+  passou dele, visitante recebe `429` e logado segue normal. O front pode enviar
   `history` (`[{role, content}]`) para dar contexto.
 - **Logado**: cria um chat novo (ou usa `chat_id`), salva as mensagens e as
   estatísticas; o histórico vem do banco. Pergunta e resposta são gravadas

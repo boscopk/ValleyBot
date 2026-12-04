@@ -57,6 +57,7 @@ const newUsersConfig = {
 
 const SCOPE_LABELS: Record<string, string> = {
   guest_chat: "Chat de visitante",
+  guest_global: "Teto geral de visitantes",
   auth_chat: "Chat de usuário logado",
   donation: "Geração de Pix",
   feedback: "Envio de feedback",
