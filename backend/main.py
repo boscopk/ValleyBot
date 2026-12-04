@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.admin.routes import router as admin_router
 from backend.body_limit import BodyLimitMiddleware
+from backend.security_headers import SecurityHeadersMiddleware
 from backend.errors import ErrorBoundaryMiddleware, install_error_handlers
 from backend.auth.routes import router as auth_router
 from backend.chat.routes import router as chat_router
@@ -43,6 +44,7 @@ install_error_handlers(app)
 # assim 413 e 500 também saem com os headers de CORS e o front consegue ler.
 app.add_middleware(ErrorBoundaryMiddleware)
 app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 if settings.CORS_ENABLED:
     # Origens explícitas (nunca "*" junto de allow_credentials — o browser rejeita).

@@ -120,3 +120,20 @@ def mock_supabase(monkeypatch):
         monkeypatch.setattr(path, mock)
         stubs[path.rsplit(".", 1)[-1]] = mock
     return stubs
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """Limitadores são globais do módulo (inclusive o teto geral de visitantes,
+    30/min): sem limpar, a soma de testes estourava o teto e um quebrava o outro."""
+    from backend import rate_limit
+
+    def _clear():
+        for v in vars(rate_limit).values():
+            if isinstance(v, rate_limit.SlidingWindowLimiter):
+                v._hits.clear()
+                v._next_sweep = 0.0
+
+    _clear()
+    yield
+    _clear()

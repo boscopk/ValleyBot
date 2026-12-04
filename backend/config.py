@@ -96,6 +96,13 @@ class Settings:
     # de criar) tinha zero limite em /chat/send — fácil de abusar pra estourar
     # custo/cota das chaves de LLM. Chave aqui é o user_id (do JWT), não o IP.
     AUTH_RATE_LIMIT: str = os.getenv("AUTH_RATE_LIMIT", "60/hour")
+    # Teto somando TODOS os visitantes (protege a cota diária da IA contra muitas
+    # máquinas ao mesmo tempo). Passou: visitante recebe 429; logado segue.
+    GUEST_GLOBAL_PER_MINUTE: int = int(os.getenv("GUEST_GLOBAL_PER_MINUTE", "30"))
+    GUEST_GLOBAL_PER_HOUR: int = int(os.getenv("GUEST_GLOBAL_PER_HOUR", "600"))
+    # Botão Parar (por usuário ou IP) e consulta de status do Pix (por IP).
+    CANCEL_RATE_LIMIT: str = os.getenv("CANCEL_RATE_LIMIT", "60/minute")
+    DONATION_STATUS_RATE_LIMIT: str = os.getenv("DONATION_STATUS_RATE_LIMIT", "60/minute")
     # De onde vem o IP do visitante (rate limit por IP). Vazio = IP da conexão,
     # que atrás de proxy (Render) é o do proxy e junta todo mundo num limite só.
     # "x-forwarded-for" usa a entrada a XFF_TRUSTED_HOPS posições da direita

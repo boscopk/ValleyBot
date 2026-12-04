@@ -42,6 +42,7 @@ from backend.models import (
 )
 from backend.rate_limit import (
     enforce_auth_chat_limit,
+    enforce_cancel_limit,
     enforce_chat_import_limit,
     enforce_guest_chat_limit,
 )
@@ -316,10 +317,12 @@ async def edit_message(
     ),
 )
 async def cancel_send(
+    request: Request,
     payload: ChatCancelRequest,
     current_user: Optional[dict] = Depends(get_current_active_user_optional),
 ):
     user_id = current_user["id"] if current_user else None
+    enforce_cancel_limit(request, user_id)
     client_id = str(payload.client_id)
     mark_cancelled(user_id, client_id)
     if user_id:
