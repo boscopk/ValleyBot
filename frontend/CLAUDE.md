@@ -42,6 +42,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 |---|---|---|---|
 | POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history?, client_id? }` (idempotente por `client_id`) → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
 | POST | `/api/v1/chat/cancel` | opcional | `{ client_id }` → 204. Botão Parar: back interrompe a IA e não deixa a resposta no histórico; o `/send` dele volta `409 cancelled`. |
+| POST | `/api/v1/chat/edit` | sim | `{ chat_id, message, client_id, message_id? \| target_client_id? }` → igual ao `/send`. Troca a pergunta e apaga tudo depois dela; banco só muda se a resposta vier (migration 0010). |
 | POST | `/api/v1/chat/import` | sim | `{ import_id (uuid), messages: [{role, content}] }` (2–40), idempotente por `import_id` → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
 | GET | `/api/v1/chat/history` | sim | `ChatHistory[]` (tem `season`, `day`, `last_message`, `updated_at`) |
 | GET | `/api/v1/chat/messages/{chat_id}` | sim | `Message[]` — campo de data é **`timestamp`** (não `created_at`) |
@@ -158,6 +159,22 @@ Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
   área de toque maior, tabela do Markdown rola de lado dentro da bolha,
   diálogos com margem e rolagem própria, aviso de status sem o brilho
   (`bg-clip-text` some quando quebra linha). Conferido em 390×844.
+
+### Editar pergunta enviada (2026-12-03)
+- Lápis em toda pergunta já respondida (`canEditMessage` em `lib/canEditMessage.ts`):
+  com mouse só aparece no hover (`[@media(hover:hover)]`), no celular fica sempre
+  visível ao lado do horário; desligado enquanto uma resposta é gerada.
+- Edição inline na bolha (a mesma da pergunta parada). Ao clicar em Enviar, se
+  houver mensagens depois, abre o aviso "As N mensagens que vêm depois dela vão
+  ser apagadas" com **Não mostrar de novo** (`lib/editWarning.ts`, localStorage).
+- `ChatContext.editMessage`: corta a conversa na tela e chama `deliver` com um
+  `EditJob` (snapshot + alvo). Logado → `POST /chat/edit`; visitante → `/chat/send`
+  com o histórico de antes. Mesmos retries automáticos e botão Parar, mas **sem
+  fila nem "Não enviada"**: se falhar ou parar, a conversa volta ao snapshot e a
+  pergunta mostra "Edição não aplicada — <motivo>" (`editNotice`). Logado, confere
+  com o banco em seguida (`getChatMessages`) pra cobrir o caso raro de a edição
+  ter sido gravada mesmo assim.
+- Versão simples, decidida: sem versões anteriores (1/2); título da conversa não muda.
 
 ## Rodando o back-end localmente (para testar o front)
 

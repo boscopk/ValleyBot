@@ -5,6 +5,7 @@ import { ChatInput } from "@/components/ChatInput";
 import { ChatEmptyState } from "@/components/ChatEmptyState";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useChat } from "@/contexts/ChatContext";
+import { canEditMessage } from "@/lib/canEditMessage";
 import { useAuthDialog } from "@/contexts/AuthDialogContext";
 import { Loader2 } from "lucide-react";
 import farmBackground from "@/assets/farm-background.jpg";
@@ -22,6 +23,9 @@ export function StardewChat() {
     discardMessage,
     cancelSending,
     resendCancelled,
+    editMessage,
+    editNotice,
+    dismissEditNotice,
     isGuest,
     activeChatId,
   } = useChat();
@@ -88,7 +92,7 @@ export function StardewChat() {
               </ChatEmptyState>
             ) : (
               <>
-                {messages.map((message) => (
+                {messages.map((message, i) => (
                   <ChatMessage
                     key={message.id}
                     message={message.content}
@@ -118,6 +122,15 @@ export function StardewChat() {
                         ? (text?: string) => resendCancelled(message.client_id!, text)
                         : undefined
                     }
+                    onEdit={
+                      canEditMessage(message, isGuest)
+                        ? (text: string) => editMessage(message.id, text)
+                        : undefined
+                    }
+                    editRemoves={messages.length - i - 1}
+                    editDisabled={isSending}
+                    editNotice={editNotice?.messageId === message.id ? editNotice.reason : undefined}
+                    onDismissEditNotice={dismissEditNotice}
                   />
                 ))}
 

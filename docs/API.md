@@ -46,6 +46,7 @@ Todo erro sai no mesmo formato (`backend/errors.py`):
 |---|---|---|---|
 | 400 | `invalid_input` | não | entrada inválida detectada pela rota |
 | 401 / 403 / 404 | `unauthorized` / `forbidden` / `not_found` | não | |
+| 404 | `message_not_found` | não | `/chat/edit`: a pergunta não existe (mais) nesta conversa |
 | 409 | `cancelled` | não | a pessoa clicou em Parar (`/chat/cancel`) |
 | 413 | `too_large` | não | corpo acima do limite |
 | 422 | `invalid_input` | não | validação; `detail` é a 1ª mensagem em PT-BR ("Mensagem: pode ter no máximo 2000 caracteres") e `errors` traz a lista `[{field, message}]` |
@@ -74,6 +75,7 @@ Nenhum erro devolve stack trace ou texto em inglês.
 |---|---|---|---|---|
 | POST | `/send` | opcional | `ChatSendRequest` | `ChatSendResponse` |
 | POST | `/cancel` | opcional | `{ client_id }` | 204 |
+| POST | `/edit` | obrigatória | `ChatEditRequest` | `ChatSendResponse` |
 | POST | `/import` | obrigatória | `ChatImportRequest` | 201 `ChatImportResponse` |
 | GET | `/history` | obrigatória | — | `ChatHistory[]` |
 | GET | `/messages/{chat_id}` | obrigatória | — | `Message[]` |
@@ -111,6 +113,25 @@ correspondente responde `409 cancelled`. Visitante ou logado; a marcação é po
 (conta, client_id), então ninguém cancela a mensagem de outra pessoa. Fica em
 memória do processo por 10 min (o Render roda uma instância; com várias,
 teria que ir pro banco). Idempotente.
+
+**`POST /api/v1/chat/edit`** — edita uma pergunta já enviada (só logado).
+Troca a pergunta indicada pelo texto novo e **apaga tudo que vinha depois dela**;
+a resposta é gerada só com o histórico de antes da pergunta (a IA não "lembra"
+do que foi apagado). A pergunta é indicada por `message_id` (id no banco) ou
+`target_client_id` (o `client_id` com que foi enviada — as mensagens da sessão
+atual o front só conhece assim). O banco só muda depois que a resposta existe,
+numa transação só (função `replace_chat_tail`, migration
+`0010_edit_message.sql`): se a IA falhar (`503`) ou a pessoa clicar em Parar
+(`/chat/cancel` com o `client_id` novo → `409`), a conversa fica como estava.
+Idempotente por `client_id`, conta no rate limit como um envio. O título da
+conversa não muda.
+
+```jsonc
+// request
+{ "chat_id": "…", "message": "texto novo", "client_id": "…uuid novo…", "message_id": "…", "target_client_id": null }
+// response — igual ao /send
+{ "response": "…", "chat_id": "…", "guest": false }
+```
 
 **`POST /api/v1/chat/import`** — salva na conta a conversa feita como visitante.
 O front guarda a conversa do visitante no navegador e chama isto logo depois do

@@ -24,11 +24,13 @@ from backend.db.supabase import (
     get_chat_messages,
     get_user_chats,
     insert_messages,
+    replace_chat_tail,
     update_chat,
     update_user_stats,
 )
 from backend.models import (
     ChatCancelRequest,
+    ChatEditRequest,
     ChatHistory,
     ChatImportRequest,
     ChatImportResponse,
@@ -192,6 +194,112 @@ async def send_message(
     await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
 
     return {"response": assistant_response, "chat_id": chat_id, "guest": False}
+
+
+def _edit_target_gone() -> AppError:
+    return AppError(
+        404,
+        "message_not_found",
+        "Essa pergunta não existe mais nesta conversa — recarregue a página.",
+        retryable=False,
+    )
+
+
+@router.post(
+    "/edit",
+    response_model=ChatSendResponse,
+    summary="Edita uma pergunta já enviada e gera a resposta de novo",
+    description=(
+        "Só logado. Troca a pergunta indicada (`message_id` ou `target_client_id`) pelo "
+        "texto novo e **apaga tudo que vinha depois dela** na conversa; a resposta é "
+        "gerada só com o histórico de antes da pergunta. O banco só é alterado depois "
+        "que a resposta existe, numa transação só (migration 0010): se a IA falhar ou a "
+        "pessoa clicar em Parar (`POST /chat/cancel` com o `client_id` novo), a conversa "
+        "fica como estava. Idempotente por `client_id`. Conta no rate limit como um envio."
+    ),
+    responses={
+        **_GUEST_429,
+        **_CHAT_403,
+        status.HTTP_404_NOT_FOUND: {"description": "A pergunta não existe (mais) nesta conversa"},
+    },
+)
+async def edit_message(
+    payload: ChatEditRequest,
+    current_user=Depends(get_current_active_user),
+):
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mensagem vazia")
+
+    user_id = current_user["id"]
+    chat_id = payload.chat_id
+    client_id = str(payload.client_id)
+
+    # Retry de uma edição que já foi aplicada (a resposta se perdeu no caminho).
+    done = await get_exchange_by_client_id(user_id, client_id)
+    if done:
+        return {"response": done["response"], "chat_id": done["chat_id"], "guest": False}
+
+    enforce_auth_chat_limit(user_id)
+    await _assert_owns_chat(user_id, chat_id)
+
+    prior = await get_chat_messages(chat_id) or []
+    if not prior:
+        # conversa é da pessoa mas veio vazia: o banco não respondeu
+        raise db_error("carregar a conversa")
+    target_cid = str(payload.target_client_id) if payload.target_client_id else None
+    idx = next(
+        (
+            i for i, m in enumerate(prior)
+            if m["role"] == "user"
+            and (
+                (payload.message_id and m["id"] == payload.message_id)
+                or (target_cid and m.get("client_id") == target_cid)
+            )
+        ),
+        None,
+    )
+    if idx is None:
+        raise _edit_target_gone()
+    target_id = prior[idx]["id"]
+    history = [{"role": m["role"], "content": m["content"]} for m in prior[:idx]]
+
+    # IA falhou (503) ou Parar (409): sobe daqui, banco intocado.
+    answer = await run_cancellable(
+        user_id, client_id, _answer(message, history, is_guest=False, user_id=user_id)
+    )
+    if is_cancelled(user_id, client_id):
+        raise SendCancelled()
+
+    outcome = await replace_chat_tail(user_id, chat_id, target_id, client_id, message, answer)
+    if outcome in ("duplicate", "not_found"):
+        # Outra requisição com o mesmo client_id (retry simultâneo) aplicou a
+        # edição primeiro — a pergunta antiga já foi apagada por ela. Devolve a
+        # que valeu.
+        done = await get_exchange_by_client_id(user_id, client_id)
+        if done:
+            return {"response": done["response"], "chat_id": done["chat_id"], "guest": False}
+    if outcome == "duplicate":
+        done = await get_exchange_by_client_id(user_id, client_id)
+        if done:
+            return {"response": done["response"], "chat_id": done["chat_id"], "guest": False}
+        raise db_error("salvar a edição")
+    if outcome == "not_found":
+        # a pergunta sumiu enquanto a IA respondia (apagou a conversa em outra aba...)
+        raise _edit_target_gone()
+    if outcome != "ok":
+        raise db_error("salvar a edição")
+    # O Parar chegou durante a gravação: o /cancel apaga a troca nova (a conversa
+    # fica cortada antes da pergunta editada) — o front recarrega a conversa.
+    if is_cancelled(user_id, client_id):
+        await delete_exchange_by_client_id(user_id, client_id)
+        raise SendCancelled()
+
+    await update_user_stats(user_id, increment_messages=2)
+    await create_user_log(
+        user_id, "chat_edit", {"chat_id": chat_id, "removed": len(prior) - idx}
+    )
+    return {"response": answer, "chat_id": chat_id, "guest": False}
 
 
 @router.post(

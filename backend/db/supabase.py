@@ -378,6 +378,34 @@ async def delete_exchange_by_client_id(user_id: str, client_id: str) -> Optional
         raise
 
 
+async def replace_chat_tail(
+    user_id: str, chat_id: str, from_id: str, client_id: str, question: str, answer: str
+) -> str:
+    """Edição de pergunta: apaga `from_id` e tudo depois dela na conversa e grava
+    a pergunta nova + resposta, numa transação só (função da migration 0010).
+    Devolve "ok", "not_found" (conversa/pergunta não é da pessoa ou não existe
+    mais), "duplicate" (client_id já usado — nada foi alterado) ou "error"."""
+
+    def _do():
+        res = get_supabase().rpc(
+            "replace_chat_tail",
+            {
+                "p_user_id": user_id, "p_chat_id": chat_id, "p_from_id": from_id,
+                "p_client_id": client_id, "p_question": question, "p_answer": answer,
+            },
+        ).execute()
+        return res.data
+
+    try:
+        out = await asyncio.to_thread(_do)
+        return out if out in ("ok", "not_found") else "error"
+    except Exception as e:  # noqa: BLE001
+        if _is_unique_violation(e):
+            return "duplicate"
+        print(f"[supabase] replace_chat_tail: {e}")
+        return "error"
+
+
 async def get_chat_messages(chat_id):
     def _do():
         res = (
