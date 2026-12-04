@@ -180,6 +180,20 @@ Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
   ter sido gravada mesmo assim.
 - Versão simples, decidida: sem versões anteriores (1/2); título da conversa não muda.
 
+### Login do Google pelo próprio site (2026-12-04)
+- O botão do Google no `AuthPanel` agora é o **botão oficial do Google**
+  (`components/auth/GoogleSignInButton.tsx` + `lib/googleIdentity.ts`): abre a
+  janelinha do Google ("Prosseguir para valleybot.com.br" em vez do
+  `...supabase.co`), recebe o ID token e entra com
+  `supabase.auth.signInWithIdToken` (com nonce) sem sair da página.
+- Precisa de `VITE_GOOGLE_CLIENT_ID` (o mesmo Client ID do provider Google no
+  Supabase) e da origem em "Origens JavaScript autorizadas" do cliente OAuth
+  (produção, vercel.app antigo, `http://localhost:5173` e `http://localhost`).
+  CSP libera `https://accounts.google.com/gsi/`.
+- Reserva: sem a variável, ou se o script do Google não carregar em 8s
+  (bloqueador), aparece o botão antigo (`signInWithOAuth`, redireciona pelo
+  Supabase) — por isso o redirect URI do Supabase continua no Google Cloud.
+
 ## Rodando o back-end localmente (para testar o front)
 
 ```
