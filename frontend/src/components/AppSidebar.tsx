@@ -133,11 +133,11 @@ export function AppSidebar() {
         </div>
 
         {isAuthenticated ? (
-          <div className="flex-1 overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="px-4 py-2">
               <h3 className="text-sm font-medium text-sidebar-foreground/60">Histórico</h3>
             </div>
-            <ScrollArea className="flex-1 px-2">
+            <ScrollArea className="min-h-0 flex-1 px-2">
               <div className="space-y-1">
                 {chatHistory.map((chat) => (
                   <div key={chat.id} className="group relative">

@@ -81,7 +81,7 @@ export function StardewChat() {
       {/* Chat Area */}
       <div className="flex-1 relative z-10 flex flex-col min-h-0">
         <ScrollArea className="h-full" ref={scrollAreaRef}>
-          <div className="container mx-auto flex min-h-full max-w-4xl flex-col px-4 py-6">
+          <div className="container mx-auto flex min-h-full w-full max-w-4xl flex-1 flex-col px-4 py-6">
             {isLoadingChat ? (
               <div className="flex flex-1 items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
