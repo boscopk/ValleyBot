@@ -8,6 +8,8 @@ import { Loader2, Mail } from 'lucide-react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { traduzErroAuth } from '@/lib/authErrors';
+import { GOOGLE_CLIENT_ID } from '@/lib/googleIdentity';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -143,6 +145,21 @@ export function AuthPanel({
       setGoogleLoading(false);
     }
   };
+
+  // Fluxo antigo (redireciona pelo Supabase): reserva se o script do Google
+  // não carregar ou se VITE_GOOGLE_CLIENT_ID não estiver configurado.
+  const legacyGoogleButton = (
+    <Button
+      type="button"
+      variant="outline"
+      className="w-full gap-2 rounded-xl border-wood-bevel bg-card py-5 font-semibold hover:bg-wood-light/40"
+      onClick={handleGoogle}
+      disabled={googleLoading}
+    >
+      {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+      Continuar com Google
+    </Button>
+  );
 
   const onLogin = loginForm.handleSubmit(async ({ email, password }) => {
     try {
@@ -283,16 +300,11 @@ export function AuthPanel({
         <Description className="text-sm text-muted-foreground">{description}</Description>
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full gap-2 rounded-xl border-wood-bevel bg-card py-5 font-semibold hover:bg-wood-light/40"
-        onClick={handleGoogle}
-        disabled={googleLoading}
-      >
-        {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
-        Continuar com Google
-      </Button>
+      {GOOGLE_CLIENT_ID ? (
+        <GoogleSignInButton onSuccess={onSuccess} fallback={legacyGoogleButton} />
+      ) : (
+        legacyGoogleButton
+      )}
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">

@@ -32,6 +32,8 @@ interface AuthContextValue {
     params: SignUpParams,
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithGoogle: () => Promise<void>;
+  /** Login com o ID token do botão oficial do Google (sem sair do site). */
+  signInWithGoogleIdToken: (token: string, nonce: string) => Promise<void>;
   signOut: () => Promise<void>;
   resendConfirmationEmail: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -158,6 +160,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
   }, []);
 
+  const signInWithGoogleIdToken = useCallback(async (token: string, nonce: string) => {
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce });
+    if (error) throw error;
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     setSession(null);
@@ -199,6 +206,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signInWithPassword,
       signUpWithPassword,
       signInWithGoogle,
+      signInWithGoogleIdToken,
       signOut,
       resendConfirmationEmail,
       requestPasswordReset,
@@ -212,6 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signInWithPassword,
       signUpWithPassword,
       signInWithGoogle,
+      signInWithGoogleIdToken,
       signOut,
       resendConfirmationEmail,
       requestPasswordReset,
