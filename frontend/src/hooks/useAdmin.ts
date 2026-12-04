@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { describeError } from '@/lib/errors';
 
-import { apiService, Feedback } from '@/services/api';
+import { apiService, Feedback, type GapKind } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { qk } from '@/lib/queryKeys';
 
@@ -90,11 +90,11 @@ export function useAdminDonationMetrics() {
   });
 }
 
-export function useAdminKnowledgeGaps(days: number) {
+export function useAdminKnowledgeGaps(days: number, kind: GapKind = 'gap') {
   const { user } = useAuth();
   return useQuery({
-    queryKey: qk.adminGaps(days),
-    queryFn: () => apiService.getAdminKnowledgeGaps(days),
+    queryKey: qk.adminGaps(days, kind),
+    queryFn: () => apiService.getAdminKnowledgeGaps(days, kind),
     enabled: !!user?.is_admin,
   });
 }

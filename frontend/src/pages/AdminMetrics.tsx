@@ -38,6 +38,18 @@ import {
   useAdminUsageMetrics,
 } from "@/hooks/useAdmin";
 import farmBackground from "@/assets/farm-background.jpg";
+import type { GapKind } from "@/services/api";
+
+const GAP_FILTERS: { value: GapKind; label: string }[] = [
+  { value: "gap", label: "Lacunas" },
+  { value: "conversa", label: "Sobre o bot" },
+  { value: "fora", label: "Fora do tema" },
+];
+const GAP_EMPTY: Record<GapKind, string> = {
+  gap: "Nenhuma lacuna registrada no período.",
+  conversa: "Nenhuma pergunta sobre o bot ou a conversa no período.",
+  fora: "Nenhuma pergunta fora do tema no período.",
+};
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
@@ -122,7 +134,8 @@ const AdminMetrics = () => {
   const usage = useAdminUsageMetrics(days);
   const ai = useAdminAIMetrics(days);
   const donations = useAdminDonationMetrics();
-  const gaps = useAdminKnowledgeGaps(days);
+  const [gapKind, setGapKind] = useState<GapKind>("gap");
+  const gaps = useAdminKnowledgeGaps(days, gapKind);
 
   const series = usage.data?.series ?? [];
   const totals = usage.data?.totals;
@@ -422,8 +435,25 @@ const AdminMetrics = () => {
         {/* ---------------------------------------------------------- Lacunas */}
         <Section
           title="Lacunas da base"
-          description="Perguntas em que a busca não achou nada relevante na wiki. Bom guia pro que ingerir em seguida (ex.: fórum)."
+          description="Perguntas sobre o jogo em que a busca não achou nada relevante na wiki — bom guia pro que ingerir em seguida (ex.: fórum). Continuações de conversa são buscadas já reescritas; perguntas sobre o bot e fora do tema ficam nos outros filtros."
         >
+          <ToggleGroup
+            type="single"
+            value={gapKind}
+            onValueChange={(v) => v && setGapKind(v as GapKind)}
+            className="mb-3 w-fit flex-wrap justify-start rounded-xl bg-muted p-1"
+            aria-label="Tipo de pergunta"
+          >
+            {GAP_FILTERS.map((f) => (
+              <ToggleGroupItem
+                key={f.value}
+                value={f.value}
+                className="rounded-lg px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft"
+              >
+                {f.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <Card className="border-wood-bevel bg-card/90 backdrop-blur-sm">
             <CardContent className="p-0">
               {gaps.data && gaps.data.length > 0 ? (
@@ -431,6 +461,11 @@ const AdminMetrics = () => {
                   {gaps.data.map((g, i) => (
                     <li key={`${g.created_at}-${i}`} className="space-y-1 p-4">
                       <p className="text-sm text-foreground">{g.question}</p>
+                      {g.search_query && g.search_query.trim() !== g.question.trim() && (
+                        <p className="text-xs text-muted-foreground">
+                          buscado como: <span className="italic">{g.search_query}</span>
+                        </p>
+                      )}
                       <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                         <span>
                           {g.created_at
@@ -438,10 +473,17 @@ const AdminMetrics = () => {
                             : "—"}
                         </span>
                         <span>{g.is_guest ? "visitante" : "logado"}</span>
-                        <span>
-                          melhor trecho: {g.rag_top_title ?? "nenhum"}
-                          {g.rag_top_score != null ? ` (${g.rag_top_score.toFixed(2)})` : ""}
-                        </span>
+                        {g.kind === "gap" && (
+                          <span>
+                            melhor trecho: {g.rag_top_title ?? "nenhum"}
+                            {g.rag_top_score != null ? ` (${g.rag_top_score.toFixed(2)})` : ""}
+                          </span>
+                        )}
+                        {!g.classified && (
+                          <span title="Registrada antes da classificação: pode ser só uma continuação de conversa">
+                            antiga, sem classificação
+                          </span>
+                        )}
                       </p>
                     </li>
                   ))}
@@ -449,7 +491,7 @@ const AdminMetrics = () => {
               ) : (
                 <p className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
                   <ShieldAlert className="h-4 w-4" />
-                  {gaps.isLoading ? "Carregando…" : "Nenhuma lacuna registrada no período."}
+                  {gaps.isLoading ? "Carregando…" : GAP_EMPTY[gapKind]}
                 </p>
               )}
             </CardContent>

@@ -205,11 +205,21 @@ Sem `Authorization` o feedback fica sem autor (`user_id` nulo) e o rate limit
 | GET | `/metrics/usage` | `days` (1–180, padrão 30) | `UsageMetrics`: série diária de perguntas (visitante/logado), novos usuários, doações pagas |
 | GET | `/metrics/ai` | `days` (1–90, padrão 7) | `AIHealthMetrics`: provedor que respondeu, fallback, erros, latência média/p95, sem contexto, bloqueios de rate limit |
 | GET | `/metrics/donations` | — | `DonationMetrics`: Pix gerados vs pagos, ticket médio, visitante/logado, por mês |
-| GET | `/metrics/gaps` | `days`, `limit` | `KnowledgeGap[]`: perguntas em que a busca não achou trecho relevante |
+| GET | `/metrics/gaps` | `days`, `limit`, `kind` (`gap` padrão, `conversa`, `fora`, `all`) | `KnowledgeGap[]`: perguntas do jogo em que a busca não achou trecho relevante (ou, pelo filtro, as sobre o bot / fora do tema), com `search_query` (como foi buscada) |
 
 As métricas vêm da tabela `usage_events` (migration 0006), gravada em segundo
 plano a cada pergunta do chat e a cada bloqueio de rate limit. Não guarda IP; o
-texto da pergunta só é guardado quando é lacuna (score abaixo de `RAG_GAP_SCORE`).
+texto da pergunta só é guardado quando é lacuna (pergunta do jogo com score
+abaixo de `RAG_GAP_SCORE`, padrão 0.35) ou quando foi classificada como
+`conversa`/`fora` (migration 0011: `question_kind`, `search_query`).
+
+**Como o chat busca na base:** antes da busca, uma chamada curta ao LLM
+principal (sem fallback, teto `UNDERSTAND_TIMEOUT_SECONDS`, padrão 8s) reescreve
+continuações com o contexto da conversa ("qual é a rotina dele?" → "rotina de
+Vincent") e classifica a mensagem em `jogo`/`conversa`/`fora`; só `jogo`
+consulta a base. Se essa chamada falhar, segue com a mensagem original. As
+respostas do jogo terminam com *Fonte:* e links pras páginas da wiki com score
+≥ `RAG_GAP_SCORE`; sem página relevante, o bot avisa que não achou na base.
 Dias agrupados no horário de Brasília.
 
 ## Schemas

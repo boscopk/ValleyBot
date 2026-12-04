@@ -4,9 +4,15 @@ Um evento por pergunta no chat (visitante ou logado) e um por bloqueio de
 rate limit. Guarda só metadados: quem (visitante/logado), qual LLM respondeu,
 se caiu no fallback, erro, tempo, e o melhor score da busca na base.
 
-Privacidade: nunca guarda IP. O texto da pergunta só é guardado quando a busca
-não achou nada relevante (score abaixo de RAG_GAP_SCORE) — são as "lacunas da
-base" que o admin usa pra decidir o que ingerir — e cortado em 500 caracteres.
+Privacidade: nunca guarda IP. O texto da pergunta (cortado em 500 caracteres)
+só é guardado quando:
+- é uma pergunta do jogo e a busca não achou nada relevante (score abaixo de
+  RAG_GAP_SCORE) — as "lacunas da base" que o admin usa pra decidir o que
+  ingerir;
+- ou o pipeline classificou como "conversa" (sobre o bot/o chat) ou "fora" do
+  tema — pro filtro do painel, separando isso das lacunas reais.
+Junto vai `search_query`, a pergunta como foi buscada (reescrita com o contexto
+da conversa).
 
 A gravação é fire-and-forget: roda em segundo plano e nunca atrasa nem quebra
 a resposta do chat.
@@ -80,11 +86,17 @@ def build_chat_row(
     ev: dict[str, Any], *, question: str, is_guest: bool, user_id: Optional[str], latency_ms: int
 ) -> dict[str, Any]:
     score = ev.get("rag_top_score")
+    kind = ev.get("question_kind")  # None = não deu pra classificar (trata como jogo)
     low_context = (
         not ev.get("greeting")
         and not ev.get("error")
+        and kind in (None, "jogo")
         and (score is None or score < settings.RAG_GAP_SCORE)
     )
+    keep_text = low_context or (
+        kind in ("conversa", "fora") and not ev.get("greeting") and not ev.get("error")
+    )
+    search = (ev.get("search_query") or "").strip()
     return {
         "event": "chat",
         "is_guest": is_guest,
@@ -96,7 +108,9 @@ def build_chat_row(
         "rag_top_score": score,
         "rag_top_title": ev.get("rag_top_title"),
         "low_context": low_context,
-        "question": (question or "")[:_QUESTION_MAX_CHARS] if low_context else None,
+        "question": (question or "")[:_QUESTION_MAX_CHARS] if keep_text else None,
+        "question_kind": kind,
+        "search_query": search[:_QUESTION_MAX_CHARS] if keep_text and search else None,
     }
 
 

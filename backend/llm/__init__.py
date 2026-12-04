@@ -69,6 +69,12 @@ class _FallbackLLM(LLMProvider):
         self.name = f"{primary.name}+{fallback.name}"
         self.model = primary.model
 
+    @property
+    def primary(self) -> LLMProvider:
+        """Só o provedor principal — pra chamadas auxiliares que podem falhar
+        sem problema (não gastam a cota do fallback, ex.: Gemini 20/dia)."""
+        return self._primary
+
     async def complete(self, **kwargs) -> str:
         try:
             answer = await self._primary.complete(**kwargs)

@@ -109,6 +109,10 @@ somado/agrupado no front, sem nada novo no back.
 perguntas por dia (visitante x logado), novos usuários, saúde da IA (provedor,
 fallback, erros, latência, rate limit), doações (conversão, ticket, por mês) e
 lacunas da base. `StatTile`/`BarList` ficam em `components/admin/AdminWidgets.tsx`.
+Lacunas (dez/2026): filtro Lacunas / Sobre o bot / Fora do tema (`kind` no
+`/admin/metrics/gaps`), "buscado como" (pergunta reescrita pelo back) e marca
+"antiga, sem classificação" nos eventos de antes da migration 0011. Links no
+Markdown do chat abrem em outra aba. A linha *Fonte:* que o back acrescenta vira um rodapé discreto na bolha (`lib/answerSources.ts` + `SourcesFooter` no `ChatMessage`).
 Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
 
 ### Conversão de visitante (2026-12-03)
