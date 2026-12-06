@@ -1801,7 +1801,7 @@
           },
           "content": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 6000,
             "minLength": 1,
             "title": "Content"
           }
