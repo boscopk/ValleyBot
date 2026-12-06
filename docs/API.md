@@ -89,7 +89,8 @@ Nenhum erro devolve stack trace ou texto em inglês.
   rede /64, pra trocar de endereço não furar o limite) e a um **teto somando
   todos os visitantes** (`GUEST_GLOBAL_PER_MINUTE`/`_PER_HOUR`, padrão 30/600) —
   passou dele, visitante recebe `429` e logado segue normal. O front pode enviar
-  `history` (`[{role, content}]`) para dar contexto.
+  `history` (`[{role, content}]`, até 20 itens; pergunta até 2000 caracteres,
+  resposta do bot até 6000) para dar contexto.
 - **Logado**: cria um chat novo (ou usa `chat_id`), salva as mensagens e as
   estatísticas; o histórico vem do banco. Pergunta e resposta são gravadas
   juntas, só depois que a resposta existe (nunca fica pergunta órfã).
@@ -140,7 +141,7 @@ conversa não muda.
 O front guarda a conversa do visitante no navegador e chama isto logo depois do
 login/cadastro; vira um chat novo no histórico (título gerado pelo LLM a partir
 da 1ª troca). `messages`: 2 a 40 itens `{role: "user"|"assistant", content}`
-(até 2000 caracteres cada), com ao menos uma pergunta e uma resposta (senão
+(pergunta até 2000 caracteres, resposta do bot até 6000), com ao menos uma pergunta e uma resposta (senão
 `400`). Rate limit por usuário (`CHAT_IMPORT_RATE_LIMIT`, padrão `10/hour`).
 **Idempotente por `import_id`** (uuid gerado pelo front por conversa): repetir
 com o mesmo id devolve o chat já criado, nunca duplica — índice único

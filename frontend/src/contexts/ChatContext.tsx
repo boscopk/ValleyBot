@@ -20,6 +20,7 @@ import {
   isImportable,
   loadGuestChat,
   saveGuestChat,
+  clampTurn,
 } from '@/lib/guestChat';
 import { describeError, isAutoRetryable, isRetryable } from '@/lib/errors';
 import { CancelledError, NetworkError } from '@/services/api';
@@ -130,10 +131,12 @@ interface ChatContextValue {
 const delivered = (msgs: Message[]) => msgs.filter((m) => !m.status);
 
 const toTurns = (msgs: Message[]) =>
-  delivered(msgs).map((m) => ({
-    role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
-    content: m.content,
-  }));
+  delivered(msgs).map((m) =>
+    clampTurn({
+      role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
+      content: m.content,
+    }),
+  );
 
 const ChatContext = createContext<ChatContextValue | undefined>(undefined);
 

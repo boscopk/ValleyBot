@@ -123,6 +123,11 @@ class ChatHistory(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Limites por mensagem do histórico de visitante / importação.
+USER_TURN_MAX_CHARS = 2000
+ASSISTANT_TURN_MAX_CHARS = 6000
+
+
 class ChatTurn(BaseModel):
     """Uma mensagem do histórico de visitante. Validado estritamente (role/tamanho/
     quantidade) porque esse campo é texto livre do cliente que vai direto pro
@@ -130,7 +135,20 @@ class ChatTurn(BaseModel):
     tentando mudar a persona ou as regras do sistema (prompt injection)."""
 
     role: Literal["user", "assistant"]
-    content: str = Field(..., min_length=1, max_length=2000)
+    # Teto geral = o da resposta do bot; a pergunta continua com 2000 (abaixo).
+    content: str = Field(..., min_length=1, max_length=ASSISTANT_TURN_MAX_CHARS)
+
+    @model_validator(mode="after")
+    def _limit_by_role(self):
+        # A resposta do bot passa de 2000 com frequência (até 900 tokens ≈
+        # 3500 caracteres + linha de fontes) e volta inteira no histórico do
+        # visitante / na importação. Com 2000 pra tudo, a pergunta SEGUINTE a
+        # uma resposta longa era recusada (422) e a importação falhava.
+        if self.role == "user" and len(self.content) > USER_TURN_MAX_CHARS:
+            raise ValueError(
+                f"Pergunta do histórico pode ter no máximo {USER_TURN_MAX_CHARS} caracteres"
+            )
+        return self
 
 
 class ChatEditRequest(BaseModel):

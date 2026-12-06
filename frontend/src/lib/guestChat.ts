@@ -15,6 +15,19 @@ const TTL_MS = 24 * 60 * 60 * 1000;
 // Mesmo limite do back (ChatImportRequest.messages).
 export const GUEST_IMPORT_MAX = 40;
 
+// Mesmos limites do back por mensagem (ChatTurn): pergunta 2000, resposta do
+// bot 6000. O bot hoje não passa de ~3500, mas se um dia passar a conversa
+// não pode travar ("Não enviada" em toda pergunta seguinte) — corta o
+// excesso só no contexto mandado/importado; na tela a resposta fica inteira.
+const TURN_MAX_CHARS = { user: 2000, assistant: 6000 } as const;
+
+export function clampTurn(turn: ChatHistoryTurn): ChatHistoryTurn {
+  const max = TURN_MAX_CHARS[turn.role];
+  return turn.content.length <= max
+    ? turn
+    : { ...turn, content: `${turn.content.slice(0, max - 1)}…` };
+}
+
 interface Stored {
   savedAt: number;
   /**
@@ -90,7 +103,7 @@ export function loadGuestChat(): GuestChat | null {
       typeof t.content === 'string' &&
       t.content.trim().length > 0,
   );
-  return turns.length ? { importId: data.importId, turns } : null;
+  return turns.length ? { importId: data.importId, turns: turns.map(clampTurn) } : null;
 }
 
 export function clearGuestChat(): void {
