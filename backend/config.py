@@ -38,6 +38,8 @@ class Settings:
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
     OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
     ANTHROPIC_API_KEY: str | None = os.getenv("ANTHROPIC_API_KEY")
+    # Só pra chave de API que não é de um workspace específico (a API exige o header).
+    ANTHROPIC_WORKSPACE_ID: str = os.getenv("ANTHROPIC_WORKSPACE_ID", "").strip()
     # Groq: free tier (Llama) usado como fallback quando o provider principal falha
     # (ex.: 503 de alta demanda do Gemini free tier). Vazio = sem fallback.
     GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")

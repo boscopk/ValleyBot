@@ -4,7 +4,7 @@ from __future__ import annotations
 from backend.config import settings
 from backend.llm.base import LLMError, LLMProvider
 
-DEFAULT_MODEL = "claude-haiku-4-5"  # modelo barato atual da Anthropic
+DEFAULT_MODEL = "claude-haiku-5-5"  # modelo barato atual da Anthropic
 
 
 class AnthropicProvider(LLMProvider):
@@ -18,7 +18,12 @@ class AnthropicProvider(LLMProvider):
             from anthropic import AsyncAnthropic
         except ImportError as e:  # pragma: no cover
             raise LLMError("Pacote 'anthropic' não instalado.") from e
-        self._client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+        headers = (
+            {"anthropic-workspace-id": settings.ANTHROPIC_WORKSPACE_ID}
+            if settings.ANTHROPIC_WORKSPACE_ID
+            else None
+        )
+        self._client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY, default_headers=headers)
 
     async def complete(
         self,
@@ -29,12 +34,16 @@ class AnthropicProvider(LLMProvider):
         temperature: float = 0.5,
         reasoning: str | None = None,  # não suportado aqui: ignorado
     ) -> str:
+        # SDK 1.x / API atual não aceitam mais `temperature` (dá 400): fica de fora.
+        # Raciocínio desligado + esforço baixo: é QA sobre RAG, e o raciocínio
+        # gastaria o `max_tokens` (que aqui é pequeno) antes do texto da resposta.
         resp = await self._client.messages.create(
             model=self.model,
             max_tokens=max_tokens,
-            temperature=temperature,
             system=system,
             messages=[{"role": "user", "content": user}],
+            thinking={"type": "disabled"},
+            output_config={"effort": "low"},
         )
         return "".join(
             block.text for block in resp.content if getattr(block, "type", None) == "text"
