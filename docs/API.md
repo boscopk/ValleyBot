@@ -79,6 +79,7 @@ Nenhum erro devolve stack trace ou texto em inglês.
 | POST | `/import` | obrigatória | `ChatImportRequest` | 201 `ChatImportResponse` |
 | GET | `/history` | obrigatória | — | `ChatHistory[]` |
 | GET | `/messages/{chat_id}` | obrigatória | — | `Message[]` |
+| PATCH | `/history/{chat_id}` | obrigatória | `{ title?, mods? }` (pelo menos um) | `ChatHistory` — renomeia e/ou grava o "Meu jogo" da conversa; só `mods` não sobe a conversa no histórico |
 | DELETE | `/history/{chat_id}` | obrigatória | — | `{ message }` |
 | POST | `/ingame` | header `X-Game-Token` | `{ message, player? }` | `ChatSendResponse` |
 
@@ -101,12 +102,23 @@ Nenhum erro devolve stack trace ou texto em inglês.
   `messages` (migration `0009_messages_client_id.sql`).
 - Se a IA falhar, responde `503 llm_unavailable` (não salva nada); antes
   devolvia um "Desculpe..." como se fosse resposta.
+- **Mods** (`mods`, opcional): mods instalados no jogo do usuário — `sve`
+  (Stardew Valley Expanded) e/ou `rsv` (Ridgeside Village); outro valor → `422`.
+  A busca passa a incluir a wiki de cada mod (namespace próprio no Pinecone, ver
+  README, "Ingestão"); trechos de mod entram no material como
+  `[SVE] Olivia` e nas fontes como `SVE · Olivia`. Sem `mods`, nenhum conteúdo de
+  mod entra — a não ser que a pergunta seja claramente sobre um (cita o mod ou
+  algo que só existe nele): aí ele é buscado só pra essa resposta e volta em
+  `suggest_mods`, pro front oferecer ligar. **O backend nunca liga mod sozinho.**
+  Logado: os mods ficam salvos na conversa (`chat_history.mods`, migration
+  `0012_mods.sql`); omitir `mods` numa conversa existente usa os salvos, mandar
+  `[]` volta pro jogo base.
 
 ```jsonc
 // request
-{ "message": "Quais os melhores presentes pra Abigail?", "chat_id": null, "history": null, "client_id": "…uuid…" }
+{ "message": "Quais os melhores presentes pra Abigail?", "chat_id": null, "history": null, "client_id": "…uuid…", "mods": ["sve"] }
 // response
-{ "response": "A Abigail adora Ametista, ...", "chat_id": "…uuid…", "guest": false }
+{ "response": "A Abigail adora Ametista, ...", "chat_id": "…uuid…", "guest": false, "suggest_mods": [] }
 ```
 
 **`POST /api/v1/chat/cancel`** — botão "Parar" do chat. Recebe o mesmo
@@ -128,13 +140,13 @@ numa transação só (função `replace_chat_tail`, migration
 `0010_edit_message.sql`): se a IA falhar (`503`) ou a pessoa clicar em Parar
 (`/chat/cancel` com o `client_id` novo → `409`), a conversa fica como estava.
 Idempotente por `client_id`, conta no rate limit como um envio. O título da
-conversa não muda.
+conversa não muda. Aceita `mods` igual ao `/send` (omitido = os da conversa).
 
 ```jsonc
 // request
 { "chat_id": "…", "message": "texto novo", "client_id": "…uuid novo…", "message_id": "…", "target_client_id": null }
 // response — igual ao /send
-{ "response": "…", "chat_id": "…", "guest": false }
+{ "response": "…", "chat_id": "…", "guest": false, "suggest_mods": [] }
 ```
 
 **`POST /api/v1/chat/import`** — salva na conta a conversa feita como visitante.

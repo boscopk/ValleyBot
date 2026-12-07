@@ -130,7 +130,9 @@ def test_rename_chat_updates_title(client, auth_as, mock_supabase):
     r = client.patch("/api/v1/chat/history/chat-1", json={"title": "Dicas de pesca"})
     assert r.status_code == 200
     assert r.json()["title"] == "Dicas de pesca"
-    mock_supabase["update_chat"].assert_awaited_with(chat_id="chat-1", title="Dicas de pesca")
+    mock_supabase["update_chat"].assert_awaited_with(
+        chat_id="chat-1", title="Dicas de pesca", mods=None, touch=True
+    )
 
 
 def test_rename_unknown_chat_is_403(client, auth_as, mock_supabase):

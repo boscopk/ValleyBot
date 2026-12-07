@@ -39,10 +39,12 @@ import {
   ShieldCheck,
   HeartHandshake,
   MessageSquareHeart,
+  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuthDialog } from "@/contexts/AuthDialogContext";
 import { useChat } from "@/contexts/ChatContext";
+import { useWhatsNew } from "@/contexts/WhatsNewContext";
 import { DonationDialog } from "@/components/DonationDialog";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { useChatHistory, useDeleteChat, useRenameChat } from "@/hooks/useChat";
@@ -63,6 +65,7 @@ export function AppSidebar() {
   const { user, signOut, isAuthenticated } = useAuth();
   const { openAuth } = useAuthDialog();
   const { startNewChat } = useChat();
+  const { unseen: newsUnseen, openWhatsNew } = useWhatsNew();
   // Popup por cima do chat (a conversa do visitante continua na tela).
   const openLogin = (tab: "login" | "register" = "login") => {
     setOpenMobile(false);
@@ -105,7 +108,15 @@ export function AppSidebar() {
               barra de conteúdo — essa aqui some quando não há conversa
               ativa, então o botão de esconder/mostrar não pode morar lá. */}
           <SidebarTrigger className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
-          <div className="flex flex-1 items-center gap-3 rounded-2xl panel-wood p-3">
+          {/* Logo leva pra tela inicial (padrão da web). Só navega — não usa o
+              startNewChat, que apagaria a conversa do visitante; pra começar
+              do zero tem o "Nova Conversa". */}
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            aria-label="ValleyBot — ir para a tela inicial"
+            className="flex flex-1 items-center gap-3 rounded-2xl panel-wood p-3 text-left transition-smooth hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card/90">
               <img src={junimo} alt="" className="h-7 w-7 object-contain" />
             </div>
@@ -113,7 +124,7 @@ export function AppSidebar() {
               <h1 className="font-display text-base font-semibold text-wood-ink">ValleyBot</h1>
               <p className="text-xs text-wood-ink/70">Assistente Stardew Valley</p>
             </div>
-          </div>
+          </button>
         </div>
       </SidebarHeader>
 
@@ -285,6 +296,21 @@ export function AppSidebar() {
       <SidebarFooter className="p-2">
         <Separator className="mb-2 bg-sidebar-border" />
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => {
+                setOpenMobile(false);
+                openWhatsNew();
+              }}
+              className="w-full justify-start p-3 gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Novidades</span>
+              {newsUnseen && (
+                <span className="ml-auto h-2 w-2 rounded-full bg-berry" aria-label="novidade não vista" />
+              )}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <FeedbackDialog
               trigger={

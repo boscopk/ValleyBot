@@ -12,7 +12,7 @@ import { useNavigate, useMatch } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { apiService, ApiError, Message, SendMessageResponse } from '@/services/api';
+import { apiService, ApiError, ChatHistory, Message, SendMessageResponse } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { qk } from '@/lib/queryKeys';
 import {
@@ -26,6 +26,13 @@ import { describeError, isAutoRetryable, isRetryable } from '@/lib/errors';
 import { CancelledError, NetworkError } from '@/services/api';
 import { clearPending, loadPending, newClientId, savePending } from '@/lib/pendingMessage';
 import { canEditMessage } from '@/lib/canEditMessage';
+import {
+  loadDefaultMods,
+  MOD_BY_KEY,
+  normalizeMods,
+  saveDefaultMods,
+  type ModKey,
+} from '@/lib/mods';
 
 // Tentativas automáticas antes de a mensagem ficar com "Tentar de novo".
 // - Sem conexão com o servidor (reiniciando, deploy, acordando no Render):
@@ -124,6 +131,13 @@ interface ChatContextValue {
   startNewChat: () => void;
   activeChatId: string | null;
   isGuest: boolean;
+  /** Mods do "Meu jogo" valendo nesta conversa. */
+  mods: ModKey[];
+  setMods: (mods: ModKey[]) => void;
+  /** Mods que a última resposta sugeriu ligar (vazio = nenhuma sugestão). */
+  modSuggestion: ModKey[];
+  acceptModSuggestion: () => void;
+  dismissModSuggestion: () => void;
 }
 
 // Só o que foi de fato respondido entra no histórico/contexto (nunca uma
@@ -200,6 +214,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const skipNextLoad = useRef<string | null>(null);
   // importação da conversa de visitante em andamento (não limpar a tela)
   const importing = useRef(false);
+  // Mods "Meu jogo". Logado, numa conversa existente, só mandamos `mods` depois
+  // de saber os salvos nela (modsKnown) — senão um envio rápido logo ao abrir
+  // a conversa mandaria [] e apagaria a escolha salva. Sem saber, o campo vai
+  // omitido e o back usa os da conversa.
+  const [mods, setModsState] = useState<ModKey[]>(() => loadDefaultMods());
+  const modsRef = useRef<ModKey[]>(mods);
+  modsRef.current = mods;
+  const modsKnown = useRef(true);
+  const [modSuggestion, setModSuggestion] = useState<ModKey[]>([]);
+  // "Agora não" vale pra conversa toda (não insiste a cada pergunta)
+  const dismissedSuggestions = useRef(new Set<string>());
 
   // Acorda o back logo que o site abre (plano free do Render dorme).
   useEffect(() => {
@@ -255,6 +280,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (authLoading) return;
     setEditNotice(null);
+    setModSuggestion([]);
 
     if (!isAuthenticated) {
       // Visitante: recupera a conversa guardada (recarregou a página, voltou
@@ -263,24 +289,49 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         (loadGuestChat()?.turns ?? []).map((t) => makeLocalMessage(t.role, t.content)),
       );
       setLoadedKey('guest');
+      setModsState(loadDefaultMods());
+      modsKnown.current = true;
       return;
     }
 
     if (!chatId) {
       if (!importing.current && !sendingRef.current) setMessages([]);
       setLoadedKey('root');
+      if (!sendingRef.current) setModsState(loadDefaultMods());
+      modsKnown.current = true;
       return;
     }
 
     if (skipNextLoad.current === chatId) {
+      // conversa acabou de ser criada com os mods da tela: já são os dela
       skipNextLoad.current = null;
       setLoadedKey(chatId);
+      modsKnown.current = true;
       return;
     }
 
     let cancelled = false;
     setLoadedKey(null);
     setIsLoadingChat(true);
+    // Mods salvos na conversa (vêm na lista do histórico, que o sidebar já
+    // costuma ter em cache).
+    modsKnown.current = false;
+    queryClient
+      .fetchQuery({
+        queryKey: qk.chatHistory,
+        queryFn: () => apiService.getChatHistory(),
+        staleTime: 30_000,
+      })
+      .then((chats: ChatHistory[]) => {
+        if (cancelled) return;
+        const chat = chats.find((c) => c.id === chatId);
+        if (!chat) return; // continua "desconhecido": o back usa os salvos
+        setModsState(normalizeMods(chat.mods));
+        modsKnown.current = true;
+      })
+      .catch(() => {
+        // sem a lista: os envios vão sem `mods` e o back usa os salvos
+      });
     apiService
       .getChatMessages(chatId)
       .then((msgs) => {
@@ -298,7 +349,51 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, isAuthenticated, chatId]);
+  }, [authLoading, isAuthenticated, chatId, queryClient]);
+
+  const setMods = useCallback(
+    (next: ModKey[]) => {
+      const clean = normalizeMods(next);
+      modsRef.current = clean;
+      setModsState(clean);
+      saveDefaultMods(clean);
+      modsKnown.current = true;
+      // ligou o que estava sendo sugerido: a sugestão some
+      setModSuggestion((prev) => prev.filter((m) => !clean.includes(m)));
+
+      // Logado numa conversa existente: grava na conversa já no clique (antes
+      // só ia junto da próxima pergunta — saiu e voltou sem perguntar, voltava
+      // pro jogo base). O cache do histórico é atualizado na hora, que é de
+      // onde a conversa lê os mods ao ser reaberta.
+      const id = chatIdRef.current;
+      if (!isAuthenticated || !id) return;
+      queryClient.setQueryData<ChatHistory[]>(qk.chatHistory, (prev) =>
+        prev?.map((c) => (c.id === id ? { ...c, mods: clean } : c)),
+      );
+      apiService.updateChatMods(id, clean).catch((err) => {
+        // a próxima pergunta manda os mods de novo e o back grava lá
+        toast.error(`Não deu pra salvar o "Meu jogo" desta conversa: ${describeError(err)}`);
+      });
+    },
+    [isAuthenticated, queryClient],
+  );
+
+  const modSuggestionRef = useRef<ModKey[]>([]);
+  modSuggestionRef.current = modSuggestion;
+
+  const acceptModSuggestion = useCallback(() => {
+    const picked = modSuggestionRef.current;
+    if (!picked.length) return;
+    setMods([...modsRef.current, ...picked]);
+    setModSuggestion([]);
+    toast.success(`${picked.map((m) => MOD_BY_KEY[m].name).join(' e ')} ligado nesta conversa.`);
+  }, [setMods]);
+
+  const dismissModSuggestion = useCallback(() => {
+    const where = chatIdRef.current ?? 'new';
+    modSuggestionRef.current.forEach((m) => dismissedSuggestions.current.add(`${where}:${m}`));
+    setModSuggestion([]);
+  }, []);
 
   /** Tira a mensagem da fila (clicou, descartou, mandou outra...). */
   const dequeue = useCallback((clientId: string, forget = true) => {
@@ -423,6 +518,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       if (!edit) savePending({ clientId, text, chatId: sendChatId, guest });
       const controller = new AbortController();
       activeSend.current = { clientId, controller };
+      // visitante e conversa nova sempre sabem; conversa existente só depois
+      // de carregar os mods salvos (ver modsKnown)
+      const sendMods = guest || !sendChatId || modsKnown.current ? modsRef.current : undefined;
+      setModSuggestion([]);
 
       // "Tá demorando" só depois de SLOW_AFTER_MS *desta* tentativa.
       let slowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -451,10 +550,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             res =
               edit && !guest && sendChatId
                 ? await apiService.editMessage(
-                    sendChatId, edit.target, text, clientId, controller.signal,
+                    sendChatId, edit.target, text, clientId, controller.signal, sendMods,
                   )
                 : await apiService.sendMessage(
-                    text, sendChatId, history, clientId, controller.signal,
+                    text, sendChatId, history, clientId, controller.signal, sendMods,
                   );
             break;
           } catch (err) {
@@ -492,6 +591,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           messagesRef.current = next;
           setMessages(next);
           if (guest) saveGuestChat(toTurns(next));
+          // Pergunta de mod desligado: oferece ligar (nunca liga sozinho).
+          const key = res.chat_id ?? sendChatId ?? 'new';
+          const suggest = normalizeMods(res.suggest_mods).filter(
+            (m) =>
+              !modsRef.current.includes(m) &&
+              !dismissedSuggestions.current.has(`${key}:${m}`) &&
+              !dismissedSuggestions.current.has(`new:${m}`),
+          );
+          setModSuggestion(suggest);
         }
 
         if (!guest) {
@@ -710,6 +818,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       startNewChat,
       activeChatId: chatId,
       isGuest: !isAuthenticated,
+      mods,
+      setMods,
+      modSuggestion,
+      acceptModSuggestion,
+      dismissModSuggestion,
     }),
     [
       messages,
@@ -727,6 +840,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       startNewChat,
       chatId,
       isAuthenticated,
+      mods,
+      setMods,
+      modSuggestion,
+      acceptModSuggestion,
+      dismissModSuggestion,
     ],
   );
 

@@ -29,6 +29,8 @@ export interface ChatHistory {
   last_message: string;
   created_at: string;
   updated_at: string;
+  /** Mods marcados nesta conversa (`sve`, `rsv`). Vazio = jogo base. */
+  mods?: string[];
 }
 
 export interface Message {
@@ -63,6 +65,8 @@ export interface SendMessageResponse {
   response: string;
   chat_id?: string | null;
   guest: boolean;
+  /** Mods de que a pergunta parece tratar mas não estão ligados: o front oferece ligar. */
+  suggest_mods?: string[];
 }
 
 export interface UpdateProfilePayload {
@@ -434,6 +438,7 @@ class ApiService {
     history?: ChatHistoryTurn[] | null,
     clientId?: string,
     signal?: AbortSignal,
+    mods?: readonly string[],
   ): Promise<SendMessageResponse> {
     return this.request<SendMessageResponse>(
       '/chat/send',
@@ -444,6 +449,9 @@ class ApiService {
           chat_id: chatId ?? null,
           history: history ?? null,
           client_id: clientId ?? null,
+          // mods do "Meu jogo"; o back salva na conversa (logado). undefined
+          // some do JSON = o back usa os já salvos na conversa.
+          mods,
         }),
       },
       SEND_TIMEOUT_MS,
@@ -467,6 +475,7 @@ class ApiService {
     message: string,
     clientId: string,
     signal?: AbortSignal,
+    mods?: readonly string[],
   ): Promise<SendMessageResponse> {
     return this.request<SendMessageResponse>(
       '/chat/edit',
@@ -478,6 +487,7 @@ class ApiService {
           client_id: clientId,
           message_id: target.messageId ?? null,
           target_client_id: target.clientId ?? null,
+          mods,
         }),
       },
       SEND_TIMEOUT_MS,
@@ -549,6 +559,14 @@ class ApiService {
    * atualizado (ou pelo menos `{ id, title }`). Até existir, essa chamada
    * dá 404 — a UI trata o erro com um toast, não quebra.
    */
+  /** PATCH /chat/history/{id} só com `mods`: grava o "Meu jogo" da conversa na hora. */
+  updateChatMods(chatId: string, mods: readonly string[]): Promise<ChatHistory> {
+    return this.request<ChatHistory>(`/chat/history/${chatId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ mods }),
+    });
+  }
+
   renameChat(chatId: string, title: string): Promise<ChatHistory> {
     return this.request<ChatHistory>(`/chat/history/${chatId}`, {
       method: 'PATCH',

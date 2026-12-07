@@ -12,6 +12,7 @@ from backend.chat.pipeline import generate_chat_title, generate_response
 from backend.chat.suggestions import get_suggestions
 from backend.config import settings
 from backend.errors import AppError, db_error
+from backend.mods import normalize_mods
 from backend.db.supabase import (
     create_chat,
     create_imported_chat,
@@ -60,13 +61,24 @@ _GUEST_429 = {
 _CHAT_403 = {status.HTTP_403_FORBIDDEN: {"description": "O chat não pertence ao usuário"}}
 
 
-async def _answer(message: str, history, *, is_guest: bool, user_id: Optional[str]) -> str:
+async def _answer(
+    message: str,
+    history,
+    *,
+    is_guest: bool,
+    user_id: Optional[str],
+    mods: Optional[List[str]] = None,
+) -> tuple[str, List[str]]:
     """generate_response + evento de uso pro painel admin (gravado também
-    quando o LLM falha — é o que alimenta "Saúde da IA")."""
+    quando o LLM falha — é o que alimenta "Saúde da IA").
+
+    Devolve (resposta, suggest_mods): mods que a pergunta citou mas que não
+    estão ligados na conversa — o pipeline anota no evento de telemetria."""
     ev = telemetry.begin()
     started = time.perf_counter()
     try:
-        return await generate_response(message, history=history)
+        answer = await generate_response(message, history=history, mods=mods or [])
+        return answer, list(ev.get("suggest_mods") or [])
     finally:
         telemetry.record_chat(
             ev,
@@ -77,10 +89,24 @@ async def _answer(message: str, history, *, is_guest: bool, user_id: Optional[st
         )
 
 
-async def _assert_owns_chat(user_id: str, chat_id: str) -> None:
+async def _assert_owns_chat(user_id: str, chat_id: str) -> dict:
     chats = await get_user_chats(user_id)
-    if not any(c["id"] == chat_id for c in chats):
+    chat = next((c for c in chats if c["id"] == chat_id), None)
+    if not chat:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a este chat")
+    return chat
+
+
+async def _chat_mods(chat: dict, requested: Optional[List[str]]) -> List[str]:
+    """Mods desta resposta: os que vieram no pedido (e passam a valer pra
+    conversa) ou, se o pedido não mandou, os salvos na conversa."""
+    saved = normalize_mods(chat.get("mods"))
+    if requested is None:
+        return saved
+    mods = normalize_mods(requested)
+    if mods != saved:
+        await update_chat(chat_id=chat["id"], mods=mods, touch=False)
+    return mods
 
 
 @router.post(
@@ -111,10 +137,18 @@ async def send_message(
         enforce_guest_chat_limit(request)
         guest_history = [t.model_dump() for t in payload.history] if payload.history else None
         guest_cid = str(payload.client_id) if payload.client_id else None
-        assistant_response = await run_cancellable(
-            None, guest_cid, _answer(message, guest_history, is_guest=True, user_id=None)
+        assistant_response, suggest = await run_cancellable(
+            None,
+            guest_cid,
+            _answer(
+                message, guest_history, is_guest=True, user_id=None,
+                mods=normalize_mods(payload.mods),
+            ),
         )
-        return {"response": assistant_response, "chat_id": None, "guest": True}
+        return {
+            "response": assistant_response, "chat_id": None, "guest": True,
+            "suggest_mods": suggest,
+        }
 
     # 2) Usuário autenticado
     user_id = current_user["id"]
@@ -135,16 +169,20 @@ async def send_message(
     is_new_chat = not chat_id
     if is_new_chat:
         db_history: List[Dict[str, str]] = []
+        mods = normalize_mods(payload.mods)
     else:
         # chat_id veio do front — confirma que é do usuário antes de continuar.
-        await _assert_owns_chat(user_id, chat_id)
+        chat = await _assert_owns_chat(user_id, chat_id)
+        mods = await _chat_mods(chat, payload.mods)
         prior = await get_chat_messages(chat_id) or []
         db_history = [{"role": m["role"], "content": m["content"]} for m in prior]
 
     # Se o LLM falhar, AnswerUnavailable (503) sobe daqui e NADA é gravado.
     # "Parar" (POST /chat/cancel) interrompe aqui e responde 409, sem salvar nada.
-    assistant_response = await run_cancellable(
-        user_id, client_id, _answer(message, db_history, is_guest=False, user_id=user_id)
+    assistant_response, suggest = await run_cancellable(
+        user_id,
+        client_id,
+        _answer(message, db_history, is_guest=False, user_id=user_id, mods=mods),
     )
 
     if is_new_chat:
@@ -153,7 +191,8 @@ async def send_message(
         if is_cancelled(user_id, client_id):
             raise SendCancelled()
         new_chat = await create_chat(
-            user_id=user_id, title=title, season="spring", day=1, last_message=message
+            user_id=user_id, title=title, season="spring", day=1, last_message=message,
+            mods=mods,
         )
         if not new_chat:
             raise db_error("criar a conversa")
@@ -194,7 +233,10 @@ async def send_message(
     await update_user_stats(user_id, increment_messages=2)
     await create_user_log(user_id, "chat_send", {"chat_id": chat_id})
 
-    return {"response": assistant_response, "chat_id": chat_id, "guest": False}
+    return {
+        "response": assistant_response, "chat_id": chat_id, "guest": False,
+        "suggest_mods": suggest,
+    }
 
 
 def _edit_target_gone() -> AppError:
@@ -242,7 +284,8 @@ async def edit_message(
         return {"response": done["response"], "chat_id": done["chat_id"], "guest": False}
 
     enforce_auth_chat_limit(user_id)
-    await _assert_owns_chat(user_id, chat_id)
+    chat = await _assert_owns_chat(user_id, chat_id)
+    mods = await _chat_mods(chat, payload.mods)
 
     prior = await get_chat_messages(chat_id) or []
     if not prior:
@@ -266,8 +309,10 @@ async def edit_message(
     history = [{"role": m["role"], "content": m["content"]} for m in prior[:idx]]
 
     # IA falhou (503) ou Parar (409): sobe daqui, banco intocado.
-    answer = await run_cancellable(
-        user_id, client_id, _answer(message, history, is_guest=False, user_id=user_id)
+    answer, suggest = await run_cancellable(
+        user_id,
+        client_id,
+        _answer(message, history, is_guest=False, user_id=user_id, mods=mods),
     )
     if is_cancelled(user_id, client_id):
         raise SendCancelled()
@@ -300,7 +345,7 @@ async def edit_message(
     await create_user_log(
         user_id, "chat_edit", {"chat_id": chat_id, "removed": len(prior) - idx}
     )
-    return {"response": answer, "chat_id": chat_id, "guest": False}
+    return {"response": answer, "chat_id": chat_id, "guest": False, "suggest_mods": suggest}
 
 
 @router.post(
@@ -436,7 +481,12 @@ async def get_messages_by_chat(chat_id: str, current_user=Depends(get_current_ac
 @router.patch(
     "/history/{chat_id}",
     response_model=ChatHistory,
-    summary="Renomeia um chat do usuário logado",
+    summary="Renomeia um chat do usuário logado e/ou troca os mods dele",
+    description=(
+        "`title` renomeia; `mods` grava o \"Meu jogo\" da conversa na hora (o "
+        "clique no chip, sem esperar a próxima pergunta). Trocar só os mods não "
+        "sobe a conversa no histórico."
+    ),
     responses=_CHAT_403,
 )
 async def rename_chat_history(
@@ -445,10 +495,19 @@ async def rename_chat_history(
     current_user=Depends(get_current_active_user),
 ):
     await _assert_owns_chat(current_user["id"], chat_id)
-    updated = await update_chat(chat_id=chat_id, title=data.title.strip())
+    title = data.title.strip() if data.title is not None else None
+    if title == "":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Título vazio")
+    updated = await update_chat(
+        chat_id=chat_id,
+        title=title,
+        mods=normalize_mods(data.mods) if data.mods is not None else None,
+        touch=title is not None,
+    )
     if not updated:
-        raise db_error("renomear a conversa")
-    await create_user_log(current_user["id"], "rename_chat", {"chat_id": chat_id})
+        raise db_error("renomear a conversa" if title is not None else "salvar os mods da conversa")
+    if title is not None:
+        await create_user_log(current_user["id"], "rename_chat", {"chat_id": chat_id})
     return updated
 
 

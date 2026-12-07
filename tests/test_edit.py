@@ -62,7 +62,9 @@ def test_edit_uses_only_history_before_and_replaces_tail(client, auth_as, chat, 
     body = _body(**target)
     r = client.post(EDIT, json=body)
     assert r.status_code == 200, r.text
-    assert r.json() == {"response": "resposta nova", "chat_id": "chat-1", "guest": False}
+    assert r.json() == {
+        "response": "resposta nova", "chat_id": "chat-1", "guest": False, "suggest_mods": [],
+    }
     history = llm.await_args.kwargs["history"]
     assert len(history) == history_len
     assert all(t["content"] != "e no mar?" for t in history)  # IA não "lembra" do que foi apagado

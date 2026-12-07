@@ -97,7 +97,7 @@ def build_chat_row(
         kind in ("conversa", "fora") and not ev.get("greeting") and not ev.get("error")
     )
     search = (ev.get("search_query") or "").strip()
-    return {
+    row = {
         "event": "chat",
         "is_guest": is_guest,
         "user_id": user_id,
@@ -112,6 +112,11 @@ def build_chat_row(
         "question_kind": kind,
         "search_query": search[:_QUESTION_MAX_CHARS] if keep_text and search else None,
     }
+    # Só manda a coluna quando há mod: até a migration 0012 rodar, um INSERT com
+    # coluna desconhecida falharia e a métrica de todo mundo se perderia.
+    if ev.get("mods"):
+        row["mods"] = list(ev["mods"])
+    return row
 
 
 def record_chat(

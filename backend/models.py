@@ -10,6 +10,7 @@ from uuid import UUID
 
 from fastapi import UploadFile as FastAPIUploadFile
 
+from backend.mods import ModKey
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator, model_validator
 
 # --------------------------------------------------------------------------- #
@@ -119,6 +120,15 @@ class ChatHistory(BaseModel):
     last_message: str
     created_at: datetime
     updated_at: datetime
+    mods: list[str] = Field(
+        default_factory=list,
+        description="Mods marcados nesta conversa (ex.: [\"sve\"]). Vazio = jogo base.",
+    )
+
+    @field_validator("mods", mode="before")
+    @classmethod
+    def _null_mods(cls, v):
+        return v or []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -168,6 +178,13 @@ class ChatEditRequest(BaseModel):
         "foi enviada (o front ainda não sabe o id do banco das mensagens desta sessão).",
     )
 
+    mods: Optional[list[ModKey]] = Field(
+        None,
+        max_length=2,
+        description="Mods instalados no jogo do usuário (`sve`, `rsv`). A busca inclui "
+        "a wiki de cada um. Omitido = mantém os da conversa.",
+    )
+
     @model_validator(mode="after")
     def _one_target(self):
         if not self.message_id and not self.target_client_id:
@@ -198,6 +215,16 @@ class ChatSendRequest(BaseModel):
         description=(
             "Só para visitante: contexto da conversa como lista de "
             "`{role, content}` (o backend não persiste nada de visitante)."
+        ),
+    )
+    mods: Optional[list[ModKey]] = Field(
+        None,
+        max_length=2,
+        description=(
+            "Mods instalados no jogo do usuário: `sve` (Stardew Valley Expanded), "
+            "`rsv` (Ridgeside Village). A busca inclui a wiki de cada um. Omitido "
+            "numa conversa existente de usuário logado = mantém os mods salvos nela; "
+            "`[]` = só jogo base."
         ),
     )
 
@@ -232,6 +259,11 @@ class ChatSendResponse(BaseModel):
     response: str
     chat_id: Optional[str] = None
     guest: bool
+    suggest_mods: list[str] = Field(
+        default_factory=list,
+        description="Mods de que a pergunta parece tratar mas que não estão ligados "
+        "nesta conversa. O front oferece ligar — o backend nunca liga sozinho.",
+    )
 
 
 class SuggestionsResponse(BaseModel):
@@ -250,7 +282,20 @@ class SuggestionsResponse(BaseModel):
 
 
 class ChatRenameRequest(BaseModel):
-    title: str = Field(..., min_length=1, max_length=100)
+    """Renomeia e/ou troca os mods da conversa (pelo menos um dos dois)."""
+
+    title: Optional[str] = Field(None, min_length=1, max_length=100)
+    mods: Optional[list[ModKey]] = Field(
+        None,
+        max_length=2,
+        description="Mods marcados em \"Meu jogo\" pra esta conversa (`sve`, `rsv`); `[]` = jogo base.",
+    )
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.title is None and self.mods is None:
+            raise ValueError("Informe title e/ou mods")
+        return self
 
     model_config = ConfigDict(json_schema_extra={"example": {"title": "Dicas de pesca"}})
 
