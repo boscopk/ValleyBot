@@ -48,14 +48,16 @@ class _TimeoutLLM(LLMProvider):
         self.model = inner.model
 
     async def complete(self, **kwargs) -> str:
+        # Raciocínio "medium" (perguntas amplas) demora mais: prazo maior.
+        timeout = (
+            settings.LLM_REASONING_TIMEOUT_SECONDS
+            if kwargs.get("reasoning") == "medium"
+            else settings.LLM_TIMEOUT_SECONDS
+        )
         try:
-            return await asyncio.wait_for(
-                self._inner.complete(**kwargs), timeout=settings.LLM_TIMEOUT_SECONDS
-            )
+            return await asyncio.wait_for(self._inner.complete(**kwargs), timeout=timeout)
         except asyncio.TimeoutError as e:
-            raise LLMError(
-                f"{self._inner.name} não respondeu em {settings.LLM_TIMEOUT_SECONDS:.0f}s"
-            ) from e
+            raise LLMError(f"{self._inner.name} não respondeu em {timeout:.0f}s") from e
 
 
 class _FallbackLLM(LLMProvider):

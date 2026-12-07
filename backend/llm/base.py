@@ -19,8 +19,13 @@ class LLMProvider(abc.ABC):
         user: str,
         max_tokens: int = 800,
         temperature: float = 0.5,
+        reasoning: str | None = None,
     ) -> str:
-        """Recebe prompt de sistema + mensagem do usuário, devolve o texto da resposta."""
+        """Recebe prompt de sistema + mensagem do usuário, devolve o texto da resposta.
+
+        `reasoning` ("low"/"medium"): quanto o modelo pode raciocinar antes de
+        responder, pros provedores que suportam (hoje só o Groq/gpt-oss); os
+        outros ignoram."""
         raise NotImplementedError
 
 

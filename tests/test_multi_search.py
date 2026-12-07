@@ -1,0 +1,268 @@
+"""Busca em partes (perguntas amplas), resposta sem fonte que não inventa e
+raciocínio "medium" só nas perguntas amplas."""
+from __future__ import annotations
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from backend import telemetry
+from backend.chat import pipeline
+from backend.config import settings
+from backend.llm import _TimeoutLLM
+from backend.llm.base import LLMProvider
+from backend.rag.retrieval import Snippet
+
+
+def _snip(title: str, score: float, text: str | None = None) -> Snippet:
+    return Snippet(
+        text=text or f"Texto sobre {title}.",
+        title=title,
+        url=f"https://pt.stardewvalleywiki.com/{title}",
+        source="wiki",
+        score=score,
+    )
+
+
+def _und(tipo, busca="", extras=None):
+    data = {"tipo": tipo, "busca": busca}
+    if extras is not None:
+        data["extras"] = extras
+    return json.dumps(data, ensure_ascii=False)
+
+
+class ScriptedLLM:
+    name = "fake"
+    model = "fake"
+
+    def __init__(self, understanding: str):
+        self.understanding = understanding
+        self.calls: list[dict] = []
+
+    async def complete(self, **kw):
+        self.calls.append(kw)
+        if kw["system"] == pipeline._UNDERSTAND_SYSTEM:
+            return self.understanding
+        return "Resposta do bot."
+
+
+@pytest.fixture
+def setup(monkeypatch):
+    monkeypatch.setattr(settings, "RAG_GAP_SCORE", 0.35)
+
+    def _apply(understanding, by_query: dict[str, list[Snippet]] | None = None):
+        llm = ScriptedLLM(understanding)
+        searched: list[str] = []
+
+        async def _retrieve(q):
+            searched.append(q)
+            return list((by_query or {}).get(q, []))
+
+        monkeypatch.setattr(pipeline, "get_llm", lambda: llm)
+        monkeypatch.setattr(pipeline, "retrieve", _retrieve)
+        return llm, searched
+
+    return _apply
+
+
+def _run(msg):
+    ev = telemetry.begin()
+    return asyncio.run(pipeline.generate_response(msg)), ev
+
+
+# --------------------------------------------------------------------------- #
+# Entender: buscas extras
+# --------------------------------------------------------------------------- #
+def test_parse_extras_capped_and_deduped():
+    und = pipeline._parse_understanding(
+        _und("jogo", "vinho", ["geleia", "Vinho", "barril", "jarra", "estufa"]), "x"
+    )
+    assert und.extras == ["geleia", "Vinho", "barril"]  # no máximo 3
+    assert und.queries == ["vinho", "geleia", "barril"]  # "Vinho" repetido sai
+
+
+@pytest.mark.parametrize("extras", [None, "barril", [None, "  "]])
+def test_parse_extras_tolerates_garbage(extras):
+    und = pipeline._parse_understanding(_und("jogo", "vinho", extras), "x")
+    assert und.queries == ["vinho"]
+
+
+def test_extras_ignored_outside_game_questions():
+    und = pipeline._parse_understanding(_und("conversa", "", ["barril"]), "x")
+    assert und.extras == []
+
+
+# --------------------------------------------------------------------------- #
+# Busca em partes
+# --------------------------------------------------------------------------- #
+def test_broad_question_searches_each_part_and_cites_them(setup):
+    llm, searched = setup(
+        _und("jogo", "vinho", ["geleia", "barril"]),
+        {
+            "vinho": [_snip("Vinho", 0.49), _snip("Vinagre", 0.30)],
+            "geleia": [_snip("Jarra de Conserva", 0.46)],
+            "barril": [_snip("Barril", 0.45)],
+        },
+    )
+    answer, ev = _run("vale mais a pena vinho ou geleia?")
+    assert sorted(searched) == ["barril", "geleia", "vinho"]
+    assert ev["search_query"] == "vinho | geleia | barril"
+    for page in ("Vinho", "Jarra de Conserva", "Barril"):
+        assert f"[{page}]" in answer  # todo subtema relevante vira fonte
+        assert f"[{page}]" in llm.calls[-1]["user"]  # e aparece no material, com título
+
+
+def test_broad_question_uses_medium_reasoning(setup):
+    llm, _ = setup(_und("jogo", "vinho", ["geleia"]), {"vinho": [_snip("Vinho", 0.5)]})
+    _run("vinho ou geleia?")
+    final = llm.calls[-1]
+    assert final["reasoning"] == "medium" and final["temperature"] == 0.3
+    assert final["max_tokens"] == 900
+    assert "estratégia prática" in final["user"]
+
+
+def test_direct_question_keeps_single_search_with_medium_reasoning(setup):
+    llm, searched = setup(
+        _und("jogo", "presentes favoritos de Abigail", []),
+        {"presentes favoritos de Abigail": [_snip("Abigail", 0.43)]},
+    )
+    _run("quais os presentes favoritos da Abigail?")
+    assert searched == ["presentes favoritos de Abigail"]
+    final = llm.calls[-1]
+    assert final["reasoning"] == "medium" and final["temperature"] == 0.3
+    assert final["max_tokens"] == 350  # pergunta direta continua curta
+
+
+@pytest.mark.parametrize("tipo", ["conversa", "fora"])
+def test_non_game_answers_stay_low(setup, tipo):
+    llm, _ = setup(_und(tipo))
+    _run("quem é você?")
+    assert llm.calls[-1]["reasoning"] is None
+
+
+def test_no_source_answer_stays_low(setup):
+    llm, _ = setup(_und("jogo", "speedrun"), {"speedrun": [_snip("Caroline", 0.2)]})
+    _run("qual a melhor rota de speedrun?")
+    assert llm.calls[-1]["reasoning"] is None
+
+
+def test_merge_keeps_best_of_each_search():
+    a = [_snip("A1", 0.9), _snip("A2", 0.8), _snip("A3", 0.7), _snip("A4", 0.6)]
+    b = [_snip("B1", 0.4)]
+    merged = pipeline._merge_results([a, b], per_query=3)
+    titles = [s.title for s in merged]
+    assert "B1" in titles  # subtema mais fraco não some
+    assert "A4" not in titles  # só os 3 melhores de cada busca
+
+
+def test_merge_single_search_keeps_everything():
+    a = [_snip(f"A{i}", 0.9 - i / 10) for i in range(5)]
+    assert len(pipeline._merge_results([a])) == 5
+
+
+def test_merge_dedupes_same_chunk():
+    s = _snip("Barril", 0.5)
+    assert len(pipeline._merge_results([[s], [s]])) == 1
+
+
+def test_multi_context_has_titles_and_word_budget():
+    snips = [_snip(f"P{i}", 0.5, text="palavra " * 300) for i in range(8)]
+    ctx = pipeline._format_context(snips, multi=True)
+    assert ctx.startswith("[P0]\n")
+    assert "\n\n---\n\n" in ctx  # blocos continuam separados
+    assert len(ctx.split()) <= 1400 + 8 * 2  # orçamento + títulos/separadores
+
+
+# --------------------------------------------------------------------------- #
+# Sem fonte: não inventar
+# --------------------------------------------------------------------------- #
+def test_no_source_answer_forbids_names_and_numbers(setup):
+    llm, _ = setup(_und("jogo", "speedrun"), {"speedrun": [_snip("Caroline", 0.2)]})
+    answer, _ = _run("qual a melhor rota de speedrun?")
+    prompt = llm.calls[-1]["user"]
+    assert "NÃO cite nomes" in prompt
+    assert "só o jogo base" in prompt  # pergunta de mod: avisa a cobertura
+    assert "follow-up" not in prompt.split("Tarefa:")[1].replace("sem pergunta extra de follow-up", "")
+    assert "Fonte" not in answer
+
+
+# --------------------------------------------------------------------------- #
+# Provedores: raciocínio, prazo e limite da Groq
+# --------------------------------------------------------------------------- #
+class _Slow(LLMProvider):
+    name = "slow"
+
+    async def complete(self, **kw):
+        await asyncio.sleep(0.2)
+        return "ok"
+
+
+@pytest.mark.asyncio
+async def test_medium_reasoning_gets_longer_timeout(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "LLM_REASONING_TIMEOUT_SECONDS", 1)
+    llm = _TimeoutLLM(_Slow())
+    assert await llm.complete(system="s", user="u", reasoning="medium") == "ok"
+    with pytest.raises(Exception):
+        await llm.complete(system="s", user="u")
+
+
+class _RateLimited(Exception):
+    def __init__(self, retry_after: str):
+        super().__init__("429")
+        self.status_code = 429
+        self.response = SimpleNamespace(headers={"retry-after": retry_after})
+
+
+def _groq(monkeypatch, behaviour):
+    from backend.llm import groq_provider as gp
+
+    p = gp.GroqProvider.__new__(gp.GroqProvider)
+    p.model = "openai/gpt-oss-120b"
+    p._is_reasoning_model = True
+    efforts: list[str] = []
+
+    async def _create(system, user, max_tokens, temperature, effort):
+        efforts.append(effort)
+        return behaviour(effort)
+
+    p._create = _create
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(gp.asyncio, "sleep", lambda s: real_sleep(0))
+    return p, efforts
+
+
+@pytest.mark.asyncio
+async def test_groq_medium_rate_limit_retries_with_low(monkeypatch):
+    def behaviour(effort):
+        if effort == "medium":
+            raise _RateLimited("3")
+        return "resposta low"
+
+    p, efforts = _groq(monkeypatch, behaviour)
+    assert await p.complete(system="s", user="u", reasoning="medium") == "resposta low"
+    assert efforts == ["medium", "low"]
+
+
+@pytest.mark.asyncio
+async def test_groq_long_wait_goes_to_fallback(monkeypatch):
+    def behaviour(effort):
+        raise _RateLimited("60")
+
+    p, efforts = _groq(monkeypatch, behaviour)
+    with pytest.raises(_RateLimited):
+        await p.complete(system="s", user="u", reasoning="medium")
+    assert efforts == ["medium"]  # esperar 60s não compensa: deixa o fallback agir
+
+
+@pytest.mark.asyncio
+async def test_groq_low_rate_limit_is_not_retried(monkeypatch):
+    def behaviour(effort):
+        raise _RateLimited("1")
+
+    p, efforts = _groq(monkeypatch, behaviour)
+    with pytest.raises(_RateLimited):
+        await p.complete(system="s", user="u")
+    assert efforts == ["low"]

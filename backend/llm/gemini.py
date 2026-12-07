@@ -30,7 +30,13 @@ class GeminiProvider(LLMProvider):
         self._client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
     async def complete(
-        self, *, system: str, user: str, max_tokens: int = 800, temperature: float = 0.5
+        self,
+        *,
+        system: str,
+        user: str,
+        max_tokens: int = 800,
+        temperature: float = 0.5,
+        reasoning: str | None = None,  # não suportado aqui: ignorado
     ) -> str:
         # Modelos Flash 2.5+ "pensam" antes de responder e consomem o orçamento de
         # saída nisso — sem desligar, a resposta visível vem truncada. Este chatbot

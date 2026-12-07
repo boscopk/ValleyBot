@@ -21,7 +21,13 @@ class AnthropicProvider(LLMProvider):
         self._client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
 
     async def complete(
-        self, *, system: str, user: str, max_tokens: int = 800, temperature: float = 0.5
+        self,
+        *,
+        system: str,
+        user: str,
+        max_tokens: int = 800,
+        temperature: float = 0.5,
+        reasoning: str | None = None,  # não suportado aqui: ignorado
     ) -> str:
         resp = await self._client.messages.create(
             model=self.model,

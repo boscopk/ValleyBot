@@ -218,9 +218,16 @@ abaixo de `RAG_GAP_SCORE`, padrão 0.35) ou quando foi classificada como
 principal (sem fallback, teto `UNDERSTAND_TIMEOUT_SECONDS`, padrão 8s) reescreve
 continuações com o contexto da conversa ("qual é a rotina dele?" → "rotina de
 Vincent") e classifica a mensagem em `jogo`/`conversa`/`fora`; só `jogo`
-consulta a base. Se essa chamada falhar, segue com a mensagem original. As
-respostas do jogo terminam com *Fonte:* e links pras páginas da wiki com score
-≥ `RAG_GAP_SCORE`; sem página relevante, o bot avisa que não achou na base.
+consulta a base. Se essa chamada falhar, segue com a mensagem original.
+Pergunta ampla (estratégia, comparação, planejamento) ganha até 3 buscas extras
+("vinho ou geleia?" → vinho · geleia · barril · jarra de conserva), feitas em
+paralelo; o material junta os melhores trechos de cada uma (`search_query` grava
+todas, separadas por ` | `). As respostas do jogo terminam com *Fonte:* e links
+pras páginas da wiki com score ≥ `RAG_GAP_SCORE`; sem página relevante, o bot
+avisa que não achou na base e não cita nomes nem números (resposta curta, sugere
+refazer a pergunta). Resposta do jogo com material usa raciocínio "medium" no
+Groq (`LLM_REASONING_TIMEOUT_SECONDS`, padrão 50s); se estourar o limite de
+tokens por minuto, tenta de novo com "low" antes do fallback.
 Dias agrupados no horário de Brasília.
 
 ## Schemas

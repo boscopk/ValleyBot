@@ -47,6 +47,8 @@ class Settings:
     # Sem isso os SDKs esperam até minutos (timeout padrão + retries internos) e
     # o usuário ficava vendo "pensando..." sem fim.
     LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "25"))
+    # Perguntas amplas (busca em partes) usam raciocínio "medium": mais lento.
+    LLM_REASONING_TIMEOUT_SECONDS: float = float(os.getenv("LLM_REASONING_TIMEOUT_SECONDS", "50"))
 
     # --- RAG ---
     # pinecone (padrão): modelo hospedado pelo Pinecone, processo leve, 5M
