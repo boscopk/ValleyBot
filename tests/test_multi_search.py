@@ -188,6 +188,15 @@ def test_no_source_answer_forbids_names_and_numbers(setup):
     assert "Fonte" not in answer
 
 
+def test_tips_are_optional_and_grounded():
+    """Dicas inventadas: lista opcional, no máx. 3, cada uma com fato do material."""
+    persona = pipeline.ASSISTANT_PERSONA
+    assert "até 5 dicas" not in persona
+    assert "OPCIONAL" in persona and "máx. 3" in persona
+    assert "lista inventada" in persona
+    assert "Discord" in persona  # exemplo de dica de fora do jogo, proibida
+
+
 # --------------------------------------------------------------------------- #
 # Provedores: raciocínio, prazo e limite da Groq
 # --------------------------------------------------------------------------- #
@@ -266,3 +275,16 @@ async def test_groq_low_rate_limit_is_not_retried(monkeypatch):
     with pytest.raises(_RateLimited):
         await p.complete(system="s", user="u")
     assert efforts == ["low"]
+
+
+def test_strip_model_sources_removes_model_written_source_lines():
+    raw = (
+        "A Abigail ama a Espada Antiga.\n\nQuer saber mais?\n\n"
+        "Fonte: Stardew Valley Wiki (pt-br)\n*Fontes:* algo"
+    )
+    assert pipeline.strip_model_sources(raw) == "A Abigail ama a Espada Antiga.\n\nQuer saber mais?"
+
+
+def test_strip_model_sources_keeps_normal_text():
+    raw = "A fonte de renda principal no começo são as plantações."
+    assert pipeline.strip_model_sources(raw) == raw
