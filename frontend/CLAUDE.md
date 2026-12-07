@@ -213,6 +213,15 @@ Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
   não" (`ModSuggestionBanner`). **Nunca liga sozinho**; "Agora não" vale pra conversa.
 - Tela inicial com mod ligado mostra sugestões do mod (`MOD_SUGGESTIONS`).
 
+### Calculadora de lucro (2026-12-08)
+- Toda no back (`backend/calc/`, porte do Stardew Profits): pergunta de lucro com
+  plantações volta com um bloco Markdown pronto no começo da resposta
+  ("### 🧮 Calculadora de lucro", premissas, tabela, o que informar e crédito).
+  O front não tem nada específico — só renderiza o Markdown.
+- Tela inicial (jogo base): o 1º card é sempre o da calculadora (etiqueta
+  "Calculadora", estação sorteada); os outros 3 vêm do `/chat/suggestions`.
+- Anúncio `2026-12-calculadora` no topo de `lib/releaseNotes.ts`.
+
 ## Rodando o back-end localmente (para testar o front)
 
 ```

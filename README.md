@@ -205,3 +205,6 @@ Código: [MIT](LICENSE).
 O conteúdo da base de conhecimento vem da Stardew Valley Wiki, sob
 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) — as respostas
 do bot citam a página de origem.
+A calculadora de lucro de plantações (`backend/calc/`) usa dados e fórmulas do
+[Stardew Profits](https://github.com/Thorinair/Stardew-Profits) (MIT, © 2020
+Thorinair — aviso em `backend/calc/LICENSE-stardew-profits.txt`).

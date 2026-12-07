@@ -10,6 +10,7 @@ import {
   Gift,
   Gem,
   Home,
+  Calculator,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,22 @@ interface Suggestion {
   icon: LucideIcon;
   label: string;
   accent: "primary" | "accent" | "berry";
+  /** Etiqueta pequena no card (ex.: "Calculadora"). */
+  tag?: string;
+}
+
+// Card fixo da calculadora de lucro (jogo base): é o jeito mais direto de
+// mostrar que ela existe. A estação é sorteada pra variar a cada conversa nova.
+const CALC_SEASONS = ["na primavera", "no verão", "no outono"];
+
+function calcSuggestion(): Suggestion {
+  const season = CALC_SEASONS[Math.floor(Math.random() * CALC_SEASONS.length)];
+  return {
+    icon: Calculator,
+    label: `Qual plantação dá mais lucro ${season}?`,
+    accent: "primary",
+    tag: "Calculadora",
+  };
 }
 
 // Fallback local — só usado se GET /chat/suggestions falhar (rede, etc), pra
@@ -99,7 +116,8 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
     () => HEADINGS[Math.floor(Math.random() * HEADINGS.length)],
     [],
   );
-  const fallback = useMemo(() => shuffle(SUGGESTION_POOL).slice(0, 4), []);
+  const fallback = useMemo(() => shuffle(SUGGESTION_POOL).slice(0, 3), []);
+  const calc = useMemo(() => calcSuggestion(), []);
   const { data } = useSuggestions();
   const { mods } = useChat();
 
@@ -112,9 +130,11 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
       return picked.map((label, i) => ({ label, ...ICONS[i % ICONS.length] }));
     }
     const remote = data?.suggestions;
-    if (!remote?.length) return fallback;
-    return remote.slice(0, 4).map((label, i) => ({ label, ...ICONS[i % ICONS.length] }));
-  }, [data, fallback, mods]);
+    const rest = remote?.length
+      ? remote.slice(0, 3).map((label, i) => ({ label, ...ICONS[i % ICONS.length] }))
+      : fallback;
+    return [calc, ...rest];
+  }, [data, fallback, mods, calc]);
 
   return (
     <div className="flex flex-1 -translate-y-12 flex-col items-center justify-center gap-7 px-4 py-12 text-center">
@@ -132,7 +152,7 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
       <div className="w-full max-w-2xl">{children}</div>
 
       <div className="grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
-        {suggestions.map(({ icon: Icon, label, accent }) => (
+        {suggestions.map(({ icon: Icon, label, accent, tag }) => (
           <button
             key={label}
             type="button"
@@ -147,7 +167,14 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
             >
               <Icon className="h-5 w-5" />
             </span>
-            <span className="leading-snug">{label}</span>
+            <span className="leading-snug">
+              {tag && (
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-primary">
+                  {tag}
+                </span>
+              )}
+              {label}
+            </span>
           </button>
         ))}
       </div>

@@ -288,3 +288,34 @@ def test_strip_model_sources_removes_model_written_source_lines():
 def test_strip_model_sources_keeps_normal_text():
     raw = "A fonte de renda principal no começo são as plantações."
     assert pipeline.strip_model_sources(raw) == raw
+
+
+# --------------------------------------------------------------------------- #
+# Calculadora de lucro no chat
+# --------------------------------------------------------------------------- #
+def _und_calc(lucro):
+    return json.dumps({"tipo": "jogo", "busca": "plantações de verão", "lucro": lucro})
+
+
+def test_calc_block_comes_before_answer(setup):
+    llm, _ = setup(_und_calc({"estacao": "verao"}), {"plantações de verão": [_snip("Verão", 0.8)]})
+    answer, ev = _run("o que plantar no verão pra lucrar?")
+    assert answer.startswith("### 🧮 Calculadora de lucro")
+    assert answer.index("Calculadora") < answer.index("Resposta do bot.")
+    prompt = llm.calls[-1]["user"]
+    assert "[Resultado da calculadora" in prompt and "NÃO repita a" in prompt
+    assert ev.get("calc") is True
+
+
+def test_calc_without_season_asks_and_no_table(setup):
+    llm, _ = setup(_und_calc({}), {"plantações de verão": [_snip("Verão", 0.8)]})
+    answer, _ = _run("qual plantação dá mais lucro?")
+    assert "Calculadora de lucro" not in answer
+    assert "para qual estação" in llm.calls[-1]["user"]
+
+
+def test_no_calc_for_other_questions(setup):
+    llm, _ = setup(_und("jogo", "Abigail"), {"Abigail": [_snip("Abigail", 0.8)]})
+    answer, _ = _run("presentes da Abigail")
+    assert "Calculadora" not in answer
+    assert "[Resultado da calculadora" not in llm.calls[-1]["user"]
