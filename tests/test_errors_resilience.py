@@ -173,7 +173,9 @@ def test_resend_returns_saved_answer_without_llm(client, auth_as, mock_supabase,
     mock_supabase["get_exchange_by_client_id"].return_value = {"chat_id": "chat-9", "response": "já salva"}
     r = client.post(SEND, json={"message": "como pescar?", "client_id": str(uuid.uuid4())})
     assert r.status_code == 200
-    assert r.json() == {"response": "já salva", "chat_id": "chat-9", "guest": False}
+    assert r.json() == {
+        "response": "já salva", "chat_id": "chat-9", "guest": False, "suggest_mods": [],
+    }
     llm.complete.assert_not_called()
     mock_supabase["insert_messages"].assert_not_awaited()
 

@@ -4,6 +4,7 @@ import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatEmptyState } from "@/components/ChatEmptyState";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { ModSelector, ModSuggestionBanner } from "@/components/ModSelector";
 import { useChat } from "@/contexts/ChatContext";
 import { canEditMessage } from "@/lib/canEditMessage";
 import { useAuthDialog } from "@/contexts/AuthDialogContext";
@@ -88,7 +89,10 @@ export function StardewChat() {
               </div>
             ) : messages.length === 0 ? (
               <ChatEmptyState onPick={handleSendMessage}>
-                <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} onStop={cancelSending} />
+                <div className="space-y-2 text-left">
+                  <ModSelector />
+                  <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} onStop={cancelSending} />
+                </div>
               </ChatEmptyState>
             ) : (
               <>
@@ -147,7 +151,9 @@ export function StardewChat() {
           grudado no rodapé desde o início. */}
       {(isLoadingChat || messages.length > 0) && (
         <div className="relative z-10 px-4 pb-4 pt-2">
-          <div className="container mx-auto max-w-4xl">
+          <div className="container mx-auto max-w-4xl space-y-2">
+            <ModSuggestionBanner />
+            <ModSelector />
             <ChatInput onSendMessage={handleSendMessage} isLoading={isSending} onStop={cancelSending} />
           </div>
         </div>

@@ -41,13 +41,15 @@ def _word_count(text: str) -> int:
     return len(re.findall(r"\S+", text))
 
 
-def _iter_titles(limit: int | None, only: list[str] | None, sleep: float):
+def _iter_titles(
+    limit: int | None, only: list[str] | None, sleep: float, wiki: mediawiki.Wiki
+):
     if only:
         yield from only
         return
     n = 0
     try:
-        for title in mediawiki.iter_all_page_titles(sleep=sleep):
+        for title in mediawiki.iter_all_page_titles(sleep=sleep, wiki=wiki):
             yield title
             n += 1
             if limit and n >= limit:
@@ -65,7 +67,11 @@ def run(
     assume_yes: bool = False,
     out_dir: str | Path = DEFAULT_OUT,
     sleep: float = 0.6,
+    wiki: str = "pt",
 ) -> dict:
+    """`wiki="pt"` reconstrói o índice inteiro (wiki oficial, namespace padrão).
+    `wiki="sve"|"rsv"` só mexe no namespace daquele mod: o wipe apaga os vetores
+    do namespace, nunca o índice."""
     try:  # títulos da wiki têm acento; console cp1252 no Windows quebraria o print
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:  # noqa: BLE001
@@ -73,6 +79,8 @@ def run(
 
     started = time.time()
     out_path = Path(out_dir)
+    w = mediawiki.WIKIS[wiki]
+    is_mod = w.namespace is not None
 
     if dry_run:
         out_path.mkdir(parents=True, exist_ok=True)
@@ -80,14 +88,27 @@ def run(
             stale.unlink()
         print(f"[dry-run] chunks vão para {out_path}/ — nada será enviado ao Pinecone.")
     else:
-        from backend.db.pinecone_db import delete_index, ensure_index_exists
+        from backend.db.pinecone_db import delete_index, ensure_index_exists, wipe_index
         from backend.rag.embeddings import dimension
 
-        if not no_wipe:
+        if not no_wipe and is_mod:
+            if not assume_yes:
+                resp = input(
+                    f"Isto APAGA os vetores do namespace '{w.namespace}' ({w.name}) "
+                    "e reconstrói. O jogo base não é tocado. Continuar? [y/N] "
+                )
+                if resp.strip().lower() not in ("y", "yes", "s", "sim"):
+                    print("Abortado.")
+                    return {"aborted": True}
+            ensure_index_exists(dimension=dimension())
+            wipe_index(w.namespace)
+        elif not no_wipe:
             if not assume_yes:
                 resp = input(
                     "Isto APAGA todos os vetores do índice "
-                    f"'{settings.PINECONE_INDEX_NAME}' e reconstrói do zero. Continuar? [y/N] "
+                    f"'{settings.PINECONE_INDEX_NAME}' e reconstrói do zero — inclusive os "
+                    "namespaces dos mods (rode `--wiki sve` e `--wiki rsv` de novo depois). "
+                    "Continuar? [y/N] "
                 )
                 if resp.strip().lower() not in ("y", "yes", "s", "sim"):
                     print("Abortado.")
@@ -96,7 +117,9 @@ def run(
             # embedding mudou desde a última ingestão, um upsert na dimensão
             # nova falha contra um índice criado com a dimensão antiga.
             delete_index()
-        ensure_index_exists(dimension=dimension())
+            ensure_index_exists(dimension=dimension())
+        else:
+            ensure_index_exists(dimension=dimension())
 
     pages = 0
     skipped = 0
@@ -131,8 +154,8 @@ def run(
                     "text": p["_text"],
                     "title": p["title"],
                     "url": p["url"],
-                    "source": "wiki",
-                    "lang": "pt",
+                    "source": "wiki" if not is_mod else w.key,
+                    "lang": w.lang,
                     "chunk_index": p["chunk_index"],
                 },
             }
@@ -140,7 +163,7 @@ def run(
         ]
         for i in range(0, len(vectors), UPSERT_BATCH):
             sub = vectors[i : i + UPSERT_BATCH]
-            if upsert_embeddings(sub):
+            if upsert_embeddings(sub, namespace=w.namespace):
                 total_vectors += len(sub)
             else:
                 failed_vectors += len(sub)
@@ -148,9 +171,9 @@ def run(
         print(f"  [pinecone] enviados {total_vectors} vetores (falhas: {failed_vectors})")
         pending = []
 
-    for title in _iter_titles(limit, only, sleep):
+    for title in _iter_titles(limit, only, sleep, w):
         try:
-            fetched = mediawiki.fetch_page_html(title, sleep=sleep)
+            fetched = mediawiki.fetch_page_html(title, sleep=sleep, wiki=w)
             if not fetched:
                 skipped += 1
                 continue
@@ -190,7 +213,7 @@ def run(
         for i, c in enumerate(chunks, start=1):
             pending.append(
                 {
-                    "_id": f"wiki::{url_hash}::c{i}",
+                    "_id": f"{'wiki' if not is_mod else w.key}::{url_hash}::c{i}",
                     "_text": c,
                     "title": canonical,
                     "url": url,
@@ -213,6 +236,8 @@ def run(
         "chunk_words_histogram": dict(sorted(word_hist.items())),
         "elapsed_sec": round(time.time() - started, 1),
         "dry_run": dry_run,
+        "wiki": w.key,
+        "namespace": w.namespace,
     }
     if dry_run:
         (out_path / "_summary.json").write_text(

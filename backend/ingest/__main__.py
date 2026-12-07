@@ -3,13 +3,22 @@ from __future__ import annotations
 
 import argparse
 
+from backend.ingest.mediawiki import WIKIS
 from backend.ingest.runner import DEFAULT_OUT, run
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(
         prog="python -m backend.ingest",
-        description="Reconstrói a base de conhecimento (wiki PT) no Pinecone.",
+        description="Reconstrói a base de conhecimento (wiki PT ou wiki de mod) no Pinecone.",
+    )
+    ap.add_argument(
+        "--wiki",
+        choices=sorted(WIKIS),
+        default="pt",
+        help="Qual wiki ingerir: pt (oficial, índice inteiro) ou um mod — sve "
+        "(Stardew Valley Expanded), rsv (Ridgeside Village) — que vai pro seu "
+        "próprio namespace sem tocar no jogo base. Padrão: pt.",
     )
     ap.add_argument(
         "--dry-run",
@@ -63,6 +72,7 @@ def main() -> None:
         assume_yes=args.yes,
         out_dir=args.out,
         sleep=args.sleep,
+        wiki=args.wiki,
     )
 
 

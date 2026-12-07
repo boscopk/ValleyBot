@@ -18,6 +18,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
 import { AuthDialogProvider } from "@/contexts/AuthDialogContext";
+import { WhatsNewProvider } from "@/contexts/WhatsNewContext";
 import { SignupNudge } from "@/components/SignupNudge";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useChatHistory, useRenameChat, useDeleteChat } from "@/hooks/useChat";
@@ -185,6 +186,8 @@ const AppLayout = () => {
           sidebar, que usa o startNewChat no "Nova Conversa". Os dois moram
           na rota de layout, que não remonta ao trocar de página (ver abaixo). */}
       <AuthDialogProvider>
+        {/* Novidades: pop-up uma vez por anúncio + item no menu lateral */}
+        <WhatsNewProvider>
         <ChatProvider>
           <SignupNudge />
           <div className="flex h-screen w-full">
@@ -219,6 +222,7 @@ const AppLayout = () => {
             </div>
           </div>
         </ChatProvider>
+        </WhatsNewProvider>
       </AuthDialogProvider>
     </SidebarProvider>
   );

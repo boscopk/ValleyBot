@@ -460,7 +460,8 @@
         "tags": [
           "chat"
         ],
-        "summary": "Renomeia um chat do usuário logado",
+        "summary": "Renomeia um chat do usuário logado e/ou troca os mods dele",
+        "description": "`title` renomeia; `mods` grava o \"Meu jogo\" da conversa na hora (o clique no chip, sem esperar a próxima pergunta). Trocar só os mods não sobe a conversa no histórico.",
         "operationId": "rename_chat_history_api_v1_chat_history__chat_id__patch",
         "security": [
           {
@@ -1578,6 +1579,26 @@
             ],
             "title": "Target Client Id",
             "description": "Alternativa a `message_id`: o `client_id` com que a pergunta foi enviada (o front ainda não sabe o id do banco das mensagens desta sessão)."
+          },
+          "mods": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sve",
+                    "rsv"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mods",
+            "description": "Mods instalados no jogo do usuário (`sve`, `rsv`). A busca inclui a wiki de cada um. Omitido = mantém os da conversa."
           }
         },
         "type": "object",
@@ -1623,6 +1644,14 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "mods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mods",
+            "description": "Mods marcados nesta conversa (ex.: [\"sve\"]). Vazio = jogo base."
           }
         },
         "type": "object",
@@ -1685,17 +1714,42 @@
       "ChatRenameRequest": {
         "properties": {
           "title": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Title"
+          },
+          "mods": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sve",
+                    "rsv"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mods",
+            "description": "Mods marcados em \"Meu jogo\" pra esta conversa (`sve`, `rsv`); `[]` = jogo base."
           }
         },
         "type": "object",
-        "required": [
-          "title"
-        ],
         "title": "ChatRenameRequest",
+        "description": "Renomeia e/ou troca os mods da conversa (pelo menos um dos dois).",
         "example": {
           "title": "Dicas de pesca"
         }
@@ -1749,6 +1803,26 @@
             ],
             "title": "History",
             "description": "Só para visitante: contexto da conversa como lista de `{role, content}` (o backend não persiste nada de visitante)."
+          },
+          "mods": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sve",
+                    "rsv"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mods",
+            "description": "Mods instalados no jogo do usuário: `sve` (Stardew Valley Expanded), `rsv` (Ridgeside Village). A busca inclui a wiki de cada um. Omitido numa conversa existente de usuário logado = mantém os mods salvos nela; `[]` = só jogo base."
           }
         },
         "type": "object",
@@ -1780,6 +1854,14 @@
           "guest": {
             "type": "boolean",
             "title": "Guest"
+          },
+          "suggest_mods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggest Mods",
+            "description": "Mods de que a pergunta parece tratar mas que não estão ligados nesta conversa. O front oferece ligar — o backend nunca liga sozinho."
           }
         },
         "type": "object",

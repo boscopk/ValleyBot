@@ -99,16 +99,24 @@ def store_stardew_valley_chunk(
     return upsert_embeddings([vector], namespace=namespace)
 
 
-async def query_stardew_valley_content(query_embedding: List[float], top_k: int = 5):
+async def query_stardew_valley_content(
+    query_embedding: List[float], top_k: int = 5, namespace: Optional[str] = None
+):
     """Consulta o índice com um embedding já gerado. Devolve o objeto de resposta do Pinecone.
 
     O client do Pinecone é síncrono — roda em thread (asyncio.to_thread) pra não
     travar o event loop durante a chamada de rede (mesmo motivo do embed() em
     backend/rag/retrieval.py e dos clients em backend/db/supabase.py).
+
+    `namespace=None` é o jogo base; mods moram em `sve` / `rsv`.
     """
     try:
         return await asyncio.to_thread(
-            get_index().query, vector=query_embedding, top_k=top_k, include_metadata=True
+            get_index().query,
+            vector=query_embedding,
+            top_k=top_k,
+            include_metadata=True,
+            namespace=namespace or "",
         )
     except Exception as e:  # noqa: BLE001
         print(f"[pinecone] query_stardew_valley_content: {e}")

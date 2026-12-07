@@ -144,12 +144,18 @@ async def upload_user_avatar(user_id: str, content: bytes, mime: str, ext: str) 
 # --------------------------------------------------------------------------- #
 # Chats e mensagens
 # --------------------------------------------------------------------------- #
-async def create_chat(user_id, title, season, day, last_message):
+async def create_chat(user_id, title, season, day, last_message, mods=None):
+    row: dict[str, Any] = {
+        "user_id": user_id, "title": title, "season": season,
+        "day": day, "last_message": last_message,
+    }
+    # Só manda a coluna com mod marcado (conversa de jogo base continua
+    # funcionando mesmo antes da migration 0012).
+    if mods:
+        row["mods"] = list(mods)
+
     def _do():
-        res = get_supabase().table("chat_history").insert({
-            "user_id": user_id, "title": title, "season": season,
-            "day": day, "last_message": last_message,
-        }).execute()
+        res = get_supabase().table("chat_history").insert(row).execute()
         return res.data[0] if res.data else None
 
     try:
@@ -174,12 +180,15 @@ async def get_user_chats(user_id):
         return []
 
 
-async def update_chat(chat_id, title=None, last_message=None):
-    payload: dict[str, Any] = {"updated_at": _now()}
+async def update_chat(chat_id, title=None, last_message=None, mods=None, touch=True):
+    # touch=False: troca de mods não sobe a conversa pro topo do histórico
+    payload: dict[str, Any] = {"updated_at": _now()} if touch else {}
     if title:
         payload["title"] = title
     if last_message:
         payload["last_message"] = last_message
+    if mods is not None:
+        payload["mods"] = list(mods)
 
     def _do():
         res = get_supabase().table("chat_history").update(payload).eq("id", chat_id).execute()

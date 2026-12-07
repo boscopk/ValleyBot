@@ -161,6 +161,26 @@ python -m backend.ingest --help                # todas as opções
 
 > Fórum oficial e fallback da wiki EN ainda não entram nesta etapa.
 
+### Mods (Stardew Valley Expanded e Ridgeside Village)
+
+Cada mod tem a sua wiki no Fandom (licença CC BY-SA, citada na linha de fontes)
+e vai pro **seu próprio namespace** no Pinecone (`sve`, `rsv`) — o jogo base
+nunca mistura conteúdo de mod, e o wipe de um mod só apaga o namespace dele.
+
+```bash
+python -m backend.ingest --wiki sve --dry-run --limit 20  # revisar chunks do SVE
+python -m backend.ingest --wiki sve                       # reconstrói só o namespace sve
+python -m backend.ingest --wiki rsv                       # idem pro Ridgeside (rsv)
+```
+
+O chat só busca num mod quando o usuário marca que joga com ele (`mods` no
+`/chat/send`) ou quando a pergunta é claramente sobre o mod — aí só sugere ligar
+(`suggest_mods`). Detalhes em [`docs/API.md`](docs/API.md).
+
+> O rebuild completo da wiki PT (`python -m backend.ingest` sem `--wiki`) apaga o
+> índice inteiro, mods inclusive, e o `reembed` só copia o namespace padrão:
+> depois de qualquer um dos dois, rode `--wiki sve` e `--wiki rsv` de novo.
+
 > **Atenção (dez/2026):** a wiki passou a ficar atrás de uma verificação anti-bot
 > do Cloudflare, que bloqueia a API com 403, então esse comando não consegue
 > baixar páginas no momento. Pra reconstruir ou trocar de modelo de embedding,

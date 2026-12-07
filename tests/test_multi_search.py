@@ -183,7 +183,7 @@ def test_no_source_answer_forbids_names_and_numbers(setup):
     answer, _ = _run("qual a melhor rota de speedrun?")
     prompt = llm.calls[-1]["user"]
     assert "NÃO cite nomes" in prompt
-    assert "só o jogo base" in prompt  # pergunta de mod: avisa a cobertura
+    assert "outros mods não" in prompt  # pergunta de mod: avisa a cobertura
     assert "follow-up" not in prompt.split("Tarefa:")[1].replace("sem pergunta extra de follow-up", "")
     assert "Fonte" not in answer
 

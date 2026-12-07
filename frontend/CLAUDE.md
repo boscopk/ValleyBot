@@ -40,7 +40,7 @@ O back-end **não faz mais** signup/login. Isso agora é **100% Supabase Auth no
 
 | Método | Caminho | Auth | Notas |
 |---|---|---|---|
-| POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history?, client_id? }` (idempotente por `client_id`) → `{ response, chat_id, guest }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
+| POST | `/api/v1/chat/send` | opcional | `{ message, chat_id?, history?, client_id?, mods? }` (idempotente por `client_id`) → `{ response, chat_id, guest, suggest_mods }`. Sem token = visitante (não salva, rate-limit por IP, `429` + `Retry-After`). |
 | POST | `/api/v1/chat/cancel` | opcional | `{ client_id }` → 204. Botão Parar: back interrompe a IA e não deixa a resposta no histórico; o `/send` dele volta `409 cancelled`. |
 | POST | `/api/v1/chat/edit` | sim | `{ chat_id, message, client_id, message_id? \| target_client_id? }` → igual ao `/send`. Troca a pergunta e apaga tudo depois dela; banco só muda se a resposta vier (migration 0010). |
 | POST | `/api/v1/chat/import` | sim | `{ import_id (uuid), messages: [{role, content}] }` (2–40), idempotente por `import_id` → 201 `{ chat_id, title }`. Chamado pelo `ChatContext` logo depois do login pra salvar a conversa de visitante (`lib/guestChat`). |
@@ -193,6 +193,25 @@ Cores do gráfico de perguntas (verde/azul) foram validadas pra daltonismo.
 - Reserva: sem a variável, ou se o script do Google não carregar em 8s
   (bloqueador), aparece o botão antigo (`signInWithOAuth`, redireciona pelo
   Supabase) — por isso o redirect URI do Supabase continua no Google Cloud.
+
+### Mods "Meu jogo" (2026-12-07)
+- Chips **Meu jogo: Jogo base / + SVE / + Ridgeside** logo acima da caixa de
+  mensagem (`components/ModSelector.tsx`); clicar no rótulo "Meu jogo" abre a
+  explicação. No celular o chip do jogo base diz só "Base" (senão a fileira quebra).
+- Estado no `ChatContext` (`mods`, `setMods`). Todo envio/edição manda `mods`
+  (`sve`, `rsv`); o back busca também na wiki de cada mod e, logado, salva na
+  conversa (`ChatHistory.mods`, migration 0012). Ao abrir uma conversa, os mods
+  dela vêm da lista do histórico; enquanto não chegam, o envio vai **sem** o
+  campo e o back usa os salvos (nunca manda `[]` por engano).
+- Logado, clicar num chip já grava na conversa (`PATCH /chat/history/{id}`
+  com `{ mods }`, sem subir a conversa no histórico) e atualiza o cache do
+  histórico — sair e voltar mantém a escolha mesmo sem mandar pergunta.
+- A última escolha fica no `localStorage` (`lib/mods.ts`) e vale pra conversa
+  nova e pro visitante.
+- Pergunta claramente de um mod desligado → o back devolve `suggest_mods` e
+  aparece "Essa pergunta parece ser do mod X — Ligar o X nesta conversa / Agora
+  não" (`ModSuggestionBanner`). **Nunca liga sozinho**; "Agora não" vale pra conversa.
+- Tela inicial com mod ligado mostra sugestões do mod (`MOD_SUGGESTIONS`).
 
 ## Rodando o back-end localmente (para testar o front)
 

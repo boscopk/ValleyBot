@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSuggestions } from "@/hooks/useChat";
+import { useChat } from "@/contexts/ChatContext";
+import { MOD_SUGGESTIONS } from "@/lib/mods";
 import junimo from "@/assets/junimo.png";
 
 interface Suggestion {
@@ -99,12 +101,20 @@ export function ChatEmptyState({ onPick, children }: ChatEmptyStateProps) {
   );
   const fallback = useMemo(() => shuffle(SUGGESTION_POOL).slice(0, 4), []);
   const { data } = useSuggestions();
+  const { mods } = useChat();
 
   const suggestions: Suggestion[] = useMemo(() => {
+    // Com mod ligado, as sugestões são do mod (o pool do back é do jogo base):
+    // um mod = 4 dele; os dois = 2 de cada.
+    if (mods.length) {
+      const perMod = mods.length > 1 ? 2 : 4;
+      const picked = mods.flatMap((m) => MOD_SUGGESTIONS[m].slice(0, perMod));
+      return picked.map((label, i) => ({ label, ...ICONS[i % ICONS.length] }));
+    }
     const remote = data?.suggestions;
     if (!remote?.length) return fallback;
     return remote.slice(0, 4).map((label, i) => ({ label, ...ICONS[i % ICONS.length] }));
-  }, [data, fallback]);
+  }, [data, fallback, mods]);
 
   return (
     <div className="flex flex-1 -translate-y-12 flex-col items-center justify-center gap-7 px-4 py-12 text-center">
