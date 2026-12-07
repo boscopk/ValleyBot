@@ -116,12 +116,24 @@ def test_conversa_and_fora_skip_search_and_sources(setup, tipo):
     assert ("regra 8" in prompt) if tipo == "conversa" else ("regra 6" in prompt)
 
 
-def test_understanding_uses_only_primary_provider(monkeypatch):
+def test_understanding_skips_gemini_fallback(monkeypatch):
     class Wrapper:
         primary = object()
 
-    monkeypatch.setattr(pipeline, "get_llm", lambda: Wrapper())
-    assert pipeline._understanding_llm() is Wrapper.primary  # não gasta a cota do fallback
+    w = Wrapper()
+    monkeypatch.setattr(pipeline, "get_llm", lambda: w)
+    monkeypatch.setattr(settings, "LLM_FALLBACK_PROVIDER", "gemini")
+    assert pipeline._understanding_llm() is Wrapper.primary  # não gasta a cota do Gemini
+
+
+def test_understanding_uses_cheap_fallback(monkeypatch):
+    class Wrapper:
+        primary = object()
+
+    w = Wrapper()
+    monkeypatch.setattr(pipeline, "get_llm", lambda: w)
+    monkeypatch.setattr(settings, "LLM_FALLBACK_PROVIDER", "anthropic")
+    assert pipeline._understanding_llm() is w  # Groq sem cota: o Claude entende
 
 
 def test_slow_understanding_does_not_block(setup, monkeypatch):
@@ -179,7 +191,7 @@ def test_no_relevant_page_means_no_source_and_honest_notice(setup):
 def test_prompt_has_sources_rule_and_no_forum():
     p = pipeline.ASSISTANT_PERSONA
     assert "8) De onde vem o que você sabe" in p
-    assert "regras 1–8" in p
+    assert "regras 1–9" in p
     assert "fórum" not in p.replace("fóruns como fonte", "")
 
 
@@ -187,7 +199,7 @@ def test_task_prompt_references_all_rules(setup):
     llm, _ = setup(_und("jogo", "rotina do Vincent"), [VINCENT])
     _run("rotina do Vincent")
     prompt = llm.calls[-1]["user"]
-    assert "regras 1–8" in prompt and "wiki/fórum" not in prompt
+    assert "regras 1–9" in prompt and "wiki/fórum" not in prompt
 
 
 # --------------------------------------------------------------------------- #

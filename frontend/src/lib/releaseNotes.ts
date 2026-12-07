@@ -24,6 +24,32 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: '2026-12-calculadora',
+    date: '08/12/2026',
+    title: 'Nova: calculadora de lucro!',
+    intro:
+      'Quer saber o que plantar pra ganhar mais? Agora o ValleyBot faz a conta de verdade, em vez de só dar dica.',
+    sections: [
+      {
+        title: 'Como usar',
+        items: [
+          'Pergunte do seu jeito: **"o que plantar no verão pra ganhar mais dinheiro?"** ou **"quanto lucro dá o morango?"**.',
+          'Vem uma tabela com as plantações mais lucrativas da estação: quantas colheitas dá, e o lucro **vendendo cru**, no **barril** e na **conserva**, já descontando semente e fertilizante.',
+          'Depois é só contar como está seu jogo: **"faltam 10 dias, sou nível 6 e tenho barril"**. Ele refaz a conta com isso.',
+          'Dá pra informar: estação (ou Estufa), dias que faltam, nível de cultivo, fertilizante, profissões (Cultivador, Agricultor, Artesão) e quantas plantas ou quanto ouro quer gastar.',
+        ],
+      },
+      {
+        title: 'Também melhoramos',
+        items: [
+          '**Dicas mais confiáveis:** as listas de dicas agora só trazem o que está na wiki. Nada de dica genérica ou inventada.',
+          '**Mais estável:** se a IA principal estiver sobrecarregada, outra responde no lugar.',
+        ],
+      },
+    ],
+    footer: 'Cálculo baseado no Stardew Profits (código aberto, licença MIT). Por enquanto só para o jogo base.',
+  },
+  {
     id: '2026-12-mods',
     date: '07/12/2026',
     title: 'Agora o ValleyBot conhece mods!',

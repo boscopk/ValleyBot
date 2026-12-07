@@ -1,0 +1,939 @@
+{
+ "_fonte": "Dados de Stardew Profits (github.com/Thorinair/Stardew-Profits, MIT) — ver LICENSE-stardew-profits.txt. Nomes em PT conferidos na wiki PT.",
+ "crops": {
+  "carrot": {
+   "pt": "Cenoura",
+   "en": "Carrot",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 3,
+   "regrow": 0,
+   "price": 35,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "summersquash": {
+   "pt": "Abobrinha de Verão",
+   "en": "Summer Squash",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 6,
+   "regrow": 3,
+   "price": 45,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "broccoli": {
+   "pt": "Brócolis",
+   "en": "Broccoli",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 8,
+   "regrow": 4,
+   "price": 70,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "powdermelon": {
+   "pt": "Melão-Poeiro",
+   "en": "Powdermelon",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 7,
+   "regrow": 0,
+   "price": 60,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "amaranth": {
+   "pt": "Amaranto",
+   "en": "Amaranth",
+   "seeds": {
+    "pierre": 70,
+    "joja": 87,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 7,
+   "regrow": 0,
+   "price": 150,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "grape": {
+   "pt": "Uva",
+   "en": "Grape",
+   "seeds": {
+    "pierre": 60,
+    "joja": 75,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 10,
+   "regrow": 3,
+   "price": 80,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "hops": {
+   "pt": "Lúpulo",
+   "en": "Hops",
+   "seeds": {
+    "pierre": 60,
+    "joja": 75,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 11,
+   "regrow": 1,
+   "price": 25,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": 300,
+   "keg_type": "Pale Ale",
+   "jar_type": "Pickles"
+  },
+  "pineapple": {
+   "pt": "Abacaxi",
+   "en": "Pineapple",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 400,
+    "special_loc": "Comerciante da Ilha"
+   },
+   "initial": 14,
+   "regrow": 7,
+   "price": 300,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "sweetgemberry": {
+   "pt": "Cereja de Joia Doce",
+   "en": "Sweet Gem Berry",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 1000,
+    "special_loc": "Carrinho de Viagem"
+   },
+   "initial": 24,
+   "regrow": 0,
+   "price": 3000,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "tealeaves": {
+   "pt": "Folhas de Chá",
+   "en": "Tea Leaves",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 2500,
+    "special_loc": "Carrinho de Viagem"
+   },
+   "initial": 20,
+   "regrow": 1,
+   "price": 50,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": 100,
+   "keg_type": "Tea",
+   "jar_type": "Pickles"
+  },
+  "fairyrose": {
+   "pt": "Rosa-de-fada",
+   "en": "Fairy Rose",
+   "seeds": {
+    "pierre": 200,
+    "joja": 250,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 12,
+   "regrow": 0,
+   "price": 290,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "tulip": {
+   "pt": "Tulipa",
+   "en": "Tulip",
+   "seeds": {
+    "pierre": 20,
+    "joja": 25,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 6,
+   "regrow": 0,
+   "price": 30,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "bluejazz": {
+   "pt": "Jasmim-azul",
+   "en": "Blue Jazz",
+   "seeds": {
+    "pierre": 30,
+    "joja": 37,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 7,
+   "regrow": 0,
+   "price": 50,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "sunflower": {
+   "pt": "Girassol",
+   "en": "Sunflower",
+   "seeds": {
+    "pierre": 200,
+    "joja": 125,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 8,
+   "regrow": 0,
+   "price": 80,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "coffeebean": {
+   "pt": "Grão de Café",
+   "en": "Coffee Bean",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 2500,
+    "special_loc": "Carrinho de Viagem"
+   },
+   "initial": 10,
+   "regrow": 2,
+   "price": 15,
+   "extra": 3,
+   "extra_perc": 1,
+   "keg": 30.0,
+   "keg_type": "Coffee",
+   "jar_type": null
+  },
+  "poppy": {
+   "pt": "Papoula",
+   "en": "Poppy",
+   "seeds": {
+    "pierre": 100,
+    "joja": 125,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 7,
+   "regrow": 0,
+   "price": 140,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "summerspangle": {
+   "pt": "Flor-Miçanga",
+   "en": "Summer Spangle",
+   "seeds": {
+    "pierre": 50,
+    "joja": 62,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 8,
+   "regrow": 0,
+   "price": 90,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": null,
+   "jar_type": null
+  },
+  "parsnip": {
+   "pt": "Chirívia",
+   "en": "Parsnip",
+   "seeds": {
+    "pierre": 20,
+    "joja": 25,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 4,
+   "regrow": 0,
+   "price": 35,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "greenbean": {
+   "pt": "Vagem",
+   "en": "Green Bean",
+   "seeds": {
+    "pierre": 60,
+    "joja": 75,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 10,
+   "regrow": 3,
+   "price": 40,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "cauliflower": {
+   "pt": "Couve-flor",
+   "en": "Cauliflower",
+   "seeds": {
+    "pierre": 80,
+    "joja": 100,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 12,
+   "regrow": 0,
+   "price": 175,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "potato": {
+   "pt": "Batata",
+   "en": "Potato",
+   "seeds": {
+    "pierre": 50,
+    "joja": 62,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 6,
+   "regrow": 0,
+   "price": 80,
+   "extra": 1,
+   "extra_perc": 0.25,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "garlic": {
+   "pt": "Alho",
+   "en": "Garlic",
+   "seeds": {
+    "pierre": 40,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 4,
+   "regrow": 0,
+   "price": 60,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "taroroot": {
+   "pt": "Inhame-coco",
+   "en": "Taro Root",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 24,
+    "special_loc": "Comerciante da Ilha"
+   },
+   "initial": 10,
+   "regrow": 0,
+   "price": 100,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "kale": {
+   "pt": "Couve",
+   "en": "Kale",
+   "seeds": {
+    "pierre": 70,
+    "joja": 87,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 6,
+   "regrow": 0,
+   "price": 110,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "unmilledrice": {
+   "pt": "Arroz não Moído",
+   "en": "Unmilled Rice",
+   "seeds": {
+    "pierre": 40,
+    "joja": 0,
+    "special": 1000,
+    "special_loc": "Carrinho de Viagem"
+   },
+   "initial": 8,
+   "regrow": 0,
+   "price": 30,
+   "extra": 1,
+   "extra_perc": 0.11,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "rhubarb": {
+   "pt": "Ruibarbo",
+   "en": "Rhubarb",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 100,
+    "special_loc": "Oásis"
+   },
+   "initial": 13,
+   "regrow": 0,
+   "price": 220,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "melon": {
+   "pt": "Melão",
+   "en": "Melon",
+   "seeds": {
+    "pierre": 80,
+    "joja": 100,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 12,
+   "regrow": 0,
+   "price": 250,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "tomato": {
+   "pt": "Tomate",
+   "en": "Tomato",
+   "seeds": {
+    "pierre": 50,
+    "joja": 62,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 11,
+   "regrow": 4,
+   "price": 60,
+   "extra": 1,
+   "extra_perc": 0.05,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "blueberry": {
+   "pt": "Mirtilo",
+   "en": "Blueberry",
+   "seeds": {
+    "pierre": 80,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 13,
+   "regrow": 4,
+   "price": 50,
+   "extra": 2,
+   "extra_perc": 1,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "hotpepper": {
+   "pt": "Pimenta Picante",
+   "en": "Hot Pepper",
+   "seeds": {
+    "pierre": 40,
+    "joja": 50,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 5,
+   "regrow": 3,
+   "price": 40,
+   "extra": 1,
+   "extra_perc": 0.03,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "wheat": {
+   "pt": "Trigo",
+   "en": "Wheat",
+   "seeds": {
+    "pierre": 10,
+    "joja": 12,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 4,
+   "regrow": 0,
+   "price": 25,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": 200,
+   "keg_type": "Beer",
+   "jar_type": "Pickles"
+  },
+  "radish": {
+   "pt": "Rabanete",
+   "en": "Radish",
+   "seeds": {
+    "pierre": 40,
+    "joja": 50,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 6,
+   "regrow": 0,
+   "price": 90,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "redcabbage": {
+   "pt": "Repolho Roxo",
+   "en": "Red Cabbage",
+   "seeds": {
+    "pierre": 100,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 9,
+   "regrow": 0,
+   "price": 260,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "starfruit": {
+   "pt": "Carambola",
+   "en": "Starfruit",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 400,
+    "special_loc": "Oásis"
+   },
+   "initial": 13,
+   "regrow": 0,
+   "price": 750,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "corn": {
+   "pt": "Milho",
+   "en": "Corn",
+   "seeds": {
+    "pierre": 150,
+    "joja": 187,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 14,
+   "regrow": 4,
+   "price": 50,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "eggplant": {
+   "pt": "Berinjela",
+   "en": "Eggplant",
+   "seeds": {
+    "pierre": 20,
+    "joja": 25,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 5,
+   "regrow": 5,
+   "price": 60,
+   "extra": 1,
+   "extra_perc": 0.002,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "artichoke": {
+   "pt": "Alcachofra",
+   "en": "Artichoke",
+   "seeds": {
+    "pierre": 30,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 8,
+   "regrow": 0,
+   "price": 160,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "pumpkin": {
+   "pt": "Abóbora",
+   "en": "Pumpkin",
+   "seeds": {
+    "pierre": 100,
+    "joja": 125,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 13,
+   "regrow": 0,
+   "price": 320,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "bokchoy": {
+   "pt": "Acelga Chinesa",
+   "en": "Bok Choy",
+   "seeds": {
+    "pierre": 50,
+    "joja": 62,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 4,
+   "regrow": 0,
+   "price": 80,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "yam": {
+   "pt": "Inhame",
+   "en": "Yam",
+   "seeds": {
+    "pierre": 60,
+    "joja": 75,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 10,
+   "regrow": 0,
+   "price": 160,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "cranberries": {
+   "pt": "Oxicoco",
+   "en": "Cranberries",
+   "seeds": {
+    "pierre": 240,
+    "joja": 300,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 7,
+   "regrow": 5,
+   "price": 75,
+   "extra": 1,
+   "extra_perc": 1,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "beet": {
+   "pt": "Beterraba",
+   "en": "Beet",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 20,
+    "special_loc": "Oásis"
+   },
+   "initial": 6,
+   "regrow": 0,
+   "price": 100,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Juice",
+   "jar_type": "Pickles"
+  },
+  "ancientfruit": {
+   "pt": "Fruta Antiga",
+   "en": "Ancient Fruit",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 0,
+    "special_loc": ""
+   },
+   "initial": 28,
+   "regrow": 7,
+   "price": 550,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "cactusfruit": {
+   "pt": "Fruto do Cacto",
+   "en": "Cactus Fruit",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 150,
+    "special_loc": "Oásis"
+   },
+   "initial": 12,
+   "regrow": 3,
+   "price": 75,
+   "extra": 0,
+   "extra_perc": 0,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  },
+  "strawberry": {
+   "pt": "Morango",
+   "en": "Strawberry",
+   "seeds": {
+    "pierre": 0,
+    "joja": 0,
+    "special": 100,
+    "special_loc": "Festival do Ovo"
+   },
+   "initial": 8,
+   "regrow": 4,
+   "price": 120,
+   "extra": 1,
+   "extra_perc": 0.02,
+   "keg": null,
+   "keg_type": "Wine",
+   "jar_type": "Jelly"
+  }
+ },
+ "seasons": {
+  "primavera": {
+   "days": 28,
+   "crops": [
+    "coffeebean",
+    "strawberry",
+    "rhubarb",
+    "potato",
+    "cauliflower",
+    "greenbean",
+    "tealeaves",
+    "kale",
+    "unmilledrice",
+    "garlic",
+    "parsnip",
+    "bluejazz",
+    "tulip",
+    "ancientfruit",
+    "carrot"
+   ]
+  },
+  "verao": {
+   "days": 28,
+   "crops": [
+    "pineapple",
+    "blueberry",
+    "starfruit",
+    "redcabbage",
+    "hops",
+    "melon",
+    "hotpepper",
+    "tealeaves",
+    "tomato",
+    "radish",
+    "summerspangle",
+    "poppy",
+    "wheat",
+    "corn",
+    "coffeebean",
+    "sunflower",
+    "ancientfruit",
+    "taroroot",
+    "summersquash"
+   ]
+  },
+  "outono": {
+   "days": 28,
+   "crops": [
+    "sweetgemberry",
+    "cranberries",
+    "pumpkin",
+    "grape",
+    "artichoke",
+    "beet",
+    "eggplant",
+    "amaranth",
+    "yam",
+    "tealeaves",
+    "fairyrose",
+    "bokchoy",
+    "sunflower",
+    "wheat",
+    "corn",
+    "ancientfruit",
+    "broccoli"
+   ]
+  },
+  "inverno": {
+   "days": 28,
+   "crops": [
+    "powdermelon"
+   ]
+  },
+  "estufa": {
+   "days": 112,
+   "crops": [
+    "pineapple",
+    "coffeebean",
+    "strawberry",
+    "rhubarb",
+    "potato",
+    "cauliflower",
+    "greenbean",
+    "kale",
+    "unmilledrice",
+    "garlic",
+    "parsnip",
+    "bluejazz",
+    "tulip",
+    "blueberry",
+    "starfruit",
+    "redcabbage",
+    "hops",
+    "melon",
+    "hotpepper",
+    "tomato",
+    "radish",
+    "summerspangle",
+    "poppy",
+    "wheat",
+    "corn",
+    "sweetgemberry",
+    "cranberries",
+    "pumpkin",
+    "grape",
+    "tealeaves",
+    "artichoke",
+    "beet",
+    "eggplant",
+    "amaranth",
+    "yam",
+    "fairyrose",
+    "bokchoy",
+    "sunflower",
+    "ancientfruit",
+    "cactusfruit",
+    "taroroot",
+    "carrot",
+    "summersquash",
+    "broccoli",
+    "powdermelon"
+   ]
+  }
+ }
+}
