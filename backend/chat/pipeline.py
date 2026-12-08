@@ -19,6 +19,7 @@ from backend.mods import MOD_KEYS, MOD_LABELS, MOD_NAMES, MOD_NAMESPACES, detect
 from backend.rag import retrieve
 from backend.calc.profits import CalcRequest, format_block as format_calc_block
 from backend.calc.profits import crops as calc_crops
+from backend.calc.profits import has_results as calc_has_results
 from backend.calc.profits import assumptions as calc_assumptions
 from backend.calc.profits import leaders as calc_leaders
 from backend.calc.profits import scale_hint as calc_scale_hint
@@ -621,6 +622,19 @@ async def generate_response(
                     "citando no máximo 2 ou 3 números. O nível de cultivo só muda a "
                     "QUALIDADE, não o número de colheitas. Não cumprimente. Pode "
                     "terminar com UMA pergunta curta."
+                )
+            elif not calc_has_results(und.calc.params):
+                # Conta vazia (ex.: faltam 2 dias): sem número nenhum, a IA
+                # tende a inventar "coluna que lidera". Só explica e para.
+                calc_block = format_calc_block(und.calc.params, und.calc.given)
+                calc_guide = (
+                    "\n- O usuário já está vendo, ANTES da sua resposta, a calculadora "
+                    "de lucro dizendo que NENHUMA plantação à venda dá colheita nesse "
+                    "período. Não há números nem colunas: NÃO cite lucro, líder, "
+                    "colunas nem faça contas. Em 1 ou 2 frases, só diga algo concreto "
+                    "do material da wiki que ajude nesse caso (se não houver, uma frase "
+                    "basta). Não cumprimente. NÃO termine com pergunta: a calculadora "
+                    "já pergunta."
                 )
             else:
                 calc_block = format_calc_block(und.calc.params, und.calc.given)

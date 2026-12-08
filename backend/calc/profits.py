@@ -70,6 +70,9 @@ class CalcParams:
     budget: int | None = None  # ouro pra sementes+fertilizante na 1ª plantação
     sort: str = "cru"  # cru / barril / conserva
     crops: list[str] = field(default_factory=list)  # chaves pedidas pelo usuário
+    # Pediu inverno sem citar plantação: nada da loja cresce fora da Estufa,
+    # então a conta vira a da Estufa (e o bloco avisa).
+    from_winter: bool = False
 
 
 @dataclass
@@ -338,11 +341,27 @@ def missing_inputs(p: CalcParams, given: set[str]) -> list[str]:
     return out
 
 
+def has_results(p: CalcParams) -> bool:
+    """A conta tem alguma linha pra mostrar?"""
+    ranked, asked = rank(p, 1)
+    return bool(ranked or asked)
+
+
+def _empty_inputs(p: CalcParams) -> list[str]:
+    if p.season == "estufa":
+        return []
+    return ["se quer a conta pra **Estufa**"]
+
+
 def format_block(p: CalcParams, given: set[str] | None = None, top: int = 8) -> str:
     """Bloco pronto pro chat: selo, premissas, tabela e o que perguntar."""
     given = given or set()
     ranked, asked = rank(p, top)
-    lines = ["### 🧮 Calculadora de lucro", f"*Considerei: {assumptions(p, given)}.*", ""]
+    lines = ["### 🧮 Calculadora de lucro"]
+    if p.from_winter:
+        lines.append("No inverno nada que se compra na loja cresce fora da Estufa — "
+                     "esta é a conta pra **Estufa**.")
+    lines += [f"*Considerei: {assumptions(p, given)}.*", ""]
 
     shown = list(ranked)
     for a in asked:
@@ -379,7 +398,9 @@ def format_block(p: CalcParams, given: set[str] | None = None, top: int = 8) -> 
         if notes:
             lines.append("*Sementes fora do Pierre — " + "; ".join(notes) + ".*")
 
-    ask = missing_inputs(p, given)
+    # Sem resultado, nível/fertilizante/barril não mudam nada: só vale
+    # perguntar o que pode mudar a conta.
+    ask = missing_inputs(p, given) if shown else _empty_inputs(p)
     if ask:
         lines += ["", "Pra deixar a conta do seu jeito, me diz " + _join(ask) + "."]
     lines += ["", "*Cálculo: Stardew Profits (MIT)*"]
@@ -506,6 +527,10 @@ def parse_request(data: object) -> CalcRequest | None:
 
     if not season:
         return CalcRequest(params=None, given=given)
+    from_winter = season == "inverno" and not crop_keys
+    if from_winter:
+        season, days = "estufa", None
+        given.discard("dias")
     if days and season != "estufa":
         days = min(days, season_days(season))
     return CalcRequest(
@@ -515,6 +540,7 @@ def parse_request(data: object) -> CalcRequest | None:
             tiller="tiller" in profs, artisan="artisan" in profs,
             agriculturist="agriculturist" in profs,
             plants=plants, budget=budget, sort=sort, crops=crop_keys,
+            from_winter=from_winter,
         ),
         given=given,
     )

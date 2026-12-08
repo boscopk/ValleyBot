@@ -362,3 +362,11 @@ def test_calc_same_premises_even_if_defaults_spelled_out(setup):
     answer = _run_with_history("quantas plantas preciso?", hist)
     assert "Calculadora de lucro" not in answer
     assert "JÁ VIU" in llm.calls[-1]["user"]
+
+
+def test_calc_empty_result_guide_forbids_numbers(setup):
+    llm, _ = setup(_und_calc({"estacao": "verao", "dias": 2}), {"plantações de verão": [_snip("Verão", 0.8)]})
+    answer, _ = _run("faltam 2 dias no verão, o que planto pra lucrar?")
+    assert answer.startswith("### 🧮 Calculadora de lucro")
+    prompt = llm.calls[-1]["user"]
+    assert "NENHUMA plantação" in prompt and "Quem lidera" not in prompt
