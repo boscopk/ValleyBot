@@ -146,6 +146,26 @@ _CALC_PREMISES = re.compile(r"\*Considerei: (.+?)\.\*")
 _DEFAULT_MARK = re.compile(r"\s*\([^()]*padrão\)")
 
 
+_SEASON_WORD = re.compile(r"\b(primavera|ver[ãa]o|outono|inverno|estufa)\b", re.IGNORECASE)
+
+
+def _calc_season_switch(und: "Understanding", message: str, history: list[dict] | None) -> None:
+    """Rede de segurança: "e na primavera?" logo depois da calculadora é pedido
+    de conta mesmo se o entendimento falhou ou não percebeu. Sem os dados
+    anteriores (vão os padrões), mas melhor que a IA improvisar números."""
+    if und.kind != "jogo" or und.calc is not None:
+        return
+    if len(message.split()) > 6:
+        return
+    seasons = {m.lower().replace("ã", "a") for m in _SEASON_WORD.findall(message)}
+    if len(seasons) != 1:
+        return
+    last = next((t for t in reversed(history or []) if t.get("role") == "assistant"), None)
+    if not last or "Calculadora de lucro" not in (last.get("content") or ""):
+        return
+    und.calc = parse_calc_request({"estacao": seasons.pop()})
+
+
 def _strip_default_marks(text: str) -> str:
     return _DEFAULT_MARK.sub("", text).strip()
 
@@ -336,6 +356,12 @@ histórico; ignore o que está marcado "(padrão)") com o que ele diz agora.
   escolher) também é continuação: repita as premissas que o usuário deu antes.
   Histórico "Considerei: Verão, 28 dias (estação inteira, padrão)..."; mensagem
   "de qual tamanho preciso pra ter um lucro bom?" → lucro {"estacao": "verao"}
+- Trocar a estação logo depois da "Calculadora de lucro" ("e na primavera?", "e no
+  outono?", "e na estufa?") também é continuação: estação nova + o que o usuário
+  já tinha dito. Histórico "Considerei: Verão, 28 dias (estação inteira, padrão),
+  sem fertilizante (padrão), nível 6 de cultivo..."; mensagem "e na primavera?" →
+  lucro {"estacao": "primavera", "nivel": 6} (dias faltando são da estação antiga:
+  não leve)
 - "qual plantação mais lucrativa?" → lucro {}
 - "orcamento" é só o ouro que o usuário TEM pra gastar ("tenho 2000 de ouro").
   Meta de ganhar ("meu primeiro milhão", "juntar 100 mil") NÃO é orçamento.
@@ -560,6 +586,7 @@ async def generate_response(
 
     try:
         und = await understand_message(user_message, history)
+        _calc_season_switch(und, user_message, history)
         queries = und.queries
         detected = (
             normalize_mods([*detect_mods(user_message), und.mod])

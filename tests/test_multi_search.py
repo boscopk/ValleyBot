@@ -370,3 +370,21 @@ def test_calc_empty_result_guide_forbids_numbers(setup):
     assert answer.startswith("### 🧮 Calculadora de lucro")
     prompt = llm.calls[-1]["user"]
     assert "NENHUMA plantação" in prompt and "Quem lidera" not in prompt
+
+
+@pytest.mark.parametrize("und", [_und("jogo", "e na primavera?"), "não é json"])
+def test_calc_season_switch_safety_net(setup, und):
+    # Entendimento sem "lucro" (ou quebrado) logo depois da calculadora: a
+    # troca de estação ainda vira a tabela nova.
+    llm, _ = setup(und, {})
+    hist = _history_with_calc({"estacao": "inverno"})
+    answer = _run_with_history("e na primavera?", hist)
+    assert answer.startswith("### 🧮 Calculadora de lucro")
+    assert "Considerei: Primavera" in answer
+
+
+def test_calc_season_switch_needs_calc_right_before(setup):
+    llm, _ = setup(_und("jogo", "primavera"), {"primavera": [_snip("Primavera", 0.8)]})
+    hist = [{"role": "user", "content": "oi"}, {"role": "assistant", "content": "Olá!"}]
+    answer = _run_with_history("e na primavera?", hist)
+    assert "Calculadora de lucro" not in answer
