@@ -395,6 +395,27 @@ def _seed_note(r: CropResult) -> str:
     return f"{r.name}: semente no {r.seed_source} ({_gold(r.seed_cost)} ouros)"
 
 
+def scale_hint(p: CalcParams, sizes: tuple[int, ...] = (25, 50, 100, 200), top: int = 3) -> str:
+    """Lucro das melhores plantações com N plantas — pra IA responder "quantas
+    plantas preciso?" sem fazer conta (e sem repetir a tabela). Usa as mesmas
+    premissas, trocando só a quantidade."""
+    base = CalcParams(**{**p.__dict__, "plants": None, "budget": None})
+    ranked, _ = rank(base, top)
+    out = []
+    for r in ranked:
+        parts = []
+        for n in sizes:
+            v = crop_profit(r.key, CalcParams(**{**base.__dict__, "plants": n}))
+            cols = [f"cru {_gold(v.raw)}"]
+            if v.keg is not None:
+                cols.append(f"barril ({v.keg_label}) {_gold(v.keg)}")
+            if v.jar is not None:
+                cols.append(f"conserva ({v.jar_label}) {_gold(v.jar)}")
+            parts.append(f"{n} plantas → " + ", ".join(cols))
+        out.append(f"{r.name}: " + "; ".join(parts))
+    return "\n".join(out)
+
+
 def leaders(p: CalcParams) -> str:
     """Quem lidera cada coluna — vai pronto pra IA, que lendo a tabela sozinha
     trocava as colunas ("o Lúpulo lidera na venda crua")."""
