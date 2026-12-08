@@ -87,6 +87,29 @@ def test_winter_suggests_greenhouse():
     assert "Estufa" in P.format_block(P.CalcParams(season="inverno"))
 
 
+def test_winter_request_becomes_greenhouse_table():
+    req = P.parse_request({"estacao": "inverno", "dias": 10, "nivel": 4})
+    assert req.params.season == "estufa" and req.params.from_winter
+    assert req.params.days is None and "dias" not in req.given
+    block = P.format_block(req.params, req.given)
+    assert "esta é a conta pra **Estufa**" in block
+    assert "| Plantação |" in block and "Considerei: Estufa" in block
+
+
+def test_winter_with_named_crop_stays_winter():
+    req = P.parse_request({"estacao": "inverno", "plantas": ["melão-poeiro"]})
+    assert req.params.season == "inverno" and not req.params.from_winter
+
+
+def test_empty_result_only_asks_what_changes_the_count():
+    req = P.parse_request({"estacao": "verao", "dias": 2})
+    assert not P.has_results(req.params)
+    block = P.format_block(req.params, req.given)
+    assert "Nenhuma plantação" in block
+    assert "me diz se quer a conta pra **Estufa**." in block
+    assert "nível de cultivo**" not in block and "barris ou jarras" not in block
+
+
 # --------------------------------------------------------------------------- #
 # Pedido do chat (campo "lucro" do entendimento)
 # --------------------------------------------------------------------------- #

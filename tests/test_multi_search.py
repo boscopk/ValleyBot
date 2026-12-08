@@ -319,3 +319,72 @@ def test_no_calc_for_other_questions(setup):
     answer, _ = _run("presentes da Abigail")
     assert "Calculadora" not in answer
     assert "[Resultado da calculadora" not in llm.calls[-1]["user"]
+
+
+def _history_with_calc(lucro):
+    req = pipeline.parse_calc_request(lucro)
+    block = pipeline.format_calc_block(req.params, req.given)
+    return [
+        {"role": "user", "content": "o que plantar no verão pra ganhar mais?"},
+        {"role": "assistant", "content": block + "\n\nComentário."},
+    ]
+
+
+def _run_with_history(msg, history):
+    telemetry.begin()
+    return asyncio.run(pipeline.generate_response(msg, history=history))
+
+
+def test_calc_same_premises_not_repeated(setup):
+    llm, _ = setup(_und_calc({"estacao": "verao"}), {"plantações de verão": [_snip("Verão", 0.8)]})
+    hist = _history_with_calc({"estacao": "verao"})
+    answer = _run_with_history("quantas plantas preciso pra ter lucro bom?", hist)
+    assert "Calculadora de lucro" not in answer
+    prompt = llm.calls[-1]["user"]
+    assert "JÁ VIU" in prompt and "100 plantas" in prompt
+
+
+def test_calc_new_premises_shows_table_again(setup):
+    llm, _ = setup(
+        _und_calc({"estacao": "verao", "dias": 10}), {"plantações de verão": [_snip("Verão", 0.8)]}
+    )
+    hist = _history_with_calc({"estacao": "verao"})
+    answer = _run_with_history("e se faltarem 10 dias?", hist)
+    assert answer.startswith("### 🧮 Calculadora de lucro")
+    assert "JÁ VIU" not in llm.calls[-1]["user"]
+
+
+def test_calc_same_premises_even_if_defaults_spelled_out(setup):
+    # O fallback às vezes manda todos os campos (28 dias, nível 0...): é a mesma conta.
+    full = {"estacao": "verao", "dias": 28, "nivel": 0, "fertilizante": "nenhum", "profissoes": []}
+    llm, _ = setup(_und_calc(full), {"plantações de verão": [_snip("Verão", 0.8)]})
+    hist = _history_with_calc({"estacao": "verao"})
+    answer = _run_with_history("quantas plantas preciso?", hist)
+    assert "Calculadora de lucro" not in answer
+    assert "JÁ VIU" in llm.calls[-1]["user"]
+
+
+def test_calc_empty_result_guide_forbids_numbers(setup):
+    llm, _ = setup(_und_calc({"estacao": "verao", "dias": 2}), {"plantações de verão": [_snip("Verão", 0.8)]})
+    answer, _ = _run("faltam 2 dias no verão, o que planto pra lucrar?")
+    assert answer.startswith("### 🧮 Calculadora de lucro")
+    prompt = llm.calls[-1]["user"]
+    assert "NENHUMA plantação" in prompt and "Quem lidera" not in prompt
+
+
+@pytest.mark.parametrize("und", [_und("jogo", "e na primavera?"), "não é json"])
+def test_calc_season_switch_safety_net(setup, und):
+    # Entendimento sem "lucro" (ou quebrado) logo depois da calculadora: a
+    # troca de estação ainda vira a tabela nova.
+    llm, _ = setup(und, {})
+    hist = _history_with_calc({"estacao": "inverno"})
+    answer = _run_with_history("e na primavera?", hist)
+    assert answer.startswith("### 🧮 Calculadora de lucro")
+    assert "Considerei: Primavera" in answer
+
+
+def test_calc_season_switch_needs_calc_right_before(setup):
+    llm, _ = setup(_und("jogo", "primavera"), {"primavera": [_snip("Primavera", 0.8)]})
+    hist = [{"role": "user", "content": "oi"}, {"role": "assistant", "content": "Olá!"}]
+    answer = _run_with_history("e na primavera?", hist)
+    assert "Calculadora de lucro" not in answer

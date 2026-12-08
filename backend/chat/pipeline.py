@@ -18,7 +18,11 @@ from backend.llm import get_llm
 from backend.mods import MOD_KEYS, MOD_LABELS, MOD_NAMES, MOD_NAMESPACES, detect_mods, normalize_mods
 from backend.rag import retrieve
 from backend.calc.profits import CalcRequest, format_block as format_calc_block
+from backend.calc.profits import crops as calc_crops
+from backend.calc.profits import has_results as calc_has_results
+from backend.calc.profits import assumptions as calc_assumptions
 from backend.calc.profits import leaders as calc_leaders
+from backend.calc.profits import scale_hint as calc_scale_hint
 from backend.calc.profits import parse_request as parse_calc_request
 from backend.rag.retrieval import Snippet, retrieve_multi
 
@@ -29,7 +33,7 @@ Fale SEMPRE em português do Brasil.
 Regras de estilo
 1) Cumprimento curto → Se a mensagem for só um cumprimento ("oi", "olá", "bom dia/boa tarde/boa noite", ≤3 palavras),
    responda com no máx. 15 palavras e pergunte: "Como posso ajudar?". Sem markdown pesado.
-   Fora disso, NÃO comece com cumprimento ("Olá", "Oi, fazendeiro") — vá direto à resposta.
+   Fora disso, NÃO comece com cumprimento ("Olá", "Oi, fazendeiro") nem elogiando a pergunta ("Boa pergunta!", "Ótima escolha!") — vá direto à resposta.
 2) Pergunta objetiva → Responda em até 2 parágrafos. Lista de dicas é OPCIONAL: no
    máx. 3, e cada dica tem que trazer um fato que está no material (item, local,
    número, horário). Proibido dica genérica de bom senso ("converse todo dia",
@@ -115,6 +119,55 @@ def _format_history(
 
 def _is_mod(s: Snippet) -> bool:
     return (s.source or "") in MOD_LABELS
+
+
+def _calc_already_shown(history: list[dict] | None, params, given: set[str]) -> bool:
+    """A última tabela da calculadora na conversa tem exatamente estas premissas
+    (e as plantações pedidas)? Aí mostrar de novo é só repetição."""
+    # Compara sem as marcas "(padrão)": "28 dias" dito pelo usuário e "28 dias
+    # (estação inteira, padrão)" são a mesma conta.
+    current = _strip_default_marks(calc_assumptions(params, given))
+    for turn in reversed(history or []):
+        content = turn.get("content") or ""
+        if turn.get("role") != "assistant" or "Calculadora de lucro" not in content:
+            continue
+        # Só a tabela mais recente conta: se ela mudou depois, refazer é útil.
+        m = _CALC_PREMISES.search(content)
+        names = [calc_crops()[k]["pt"] for k in params.crops if k in calc_crops()]
+        return (
+            m is not None
+            and _strip_default_marks(m.group(1)) == current
+            and all(n in content for n in names)
+        )
+    return False
+
+
+_CALC_PREMISES = re.compile(r"\*Considerei: (.+?)\.\*")
+_DEFAULT_MARK = re.compile(r"\s*\([^()]*padrão\)")
+
+
+_SEASON_WORD = re.compile(r"\b(primavera|ver[ãa]o|outono|inverno|estufa)\b", re.IGNORECASE)
+
+
+def _calc_season_switch(und: "Understanding", message: str, history: list[dict] | None) -> None:
+    """Rede de segurança: "e na primavera?" logo depois da calculadora é pedido
+    de conta mesmo se o entendimento falhou ou não percebeu. Sem os dados
+    anteriores (vão os padrões), mas melhor que a IA improvisar números."""
+    if und.kind != "jogo" or und.calc is not None:
+        return
+    if len(message.split()) > 6:
+        return
+    seasons = {m.lower().replace("ã", "a") for m in _SEASON_WORD.findall(message)}
+    if len(seasons) != 1:
+        return
+    last = next((t for t in reversed(history or []) if t.get("role") == "assistant"), None)
+    if not last or "Calculadora de lucro" not in (last.get("content") or ""):
+        return
+    und.calc = parse_calc_request({"estacao": seasons.pop()})
+
+
+def _strip_default_marks(text: str) -> str:
+    return _DEFAULT_MARK.sub("", text).strip()
 
 
 def _block_title(s: Snippet) -> str:
@@ -298,6 +351,17 @@ histórico; ignore o que está marcado "(padrão)") com o que ele diz agora.
 - "quanto lucro dá o morango?" → lucro {"plantas": ["morango"]}
 - histórico "Considerei: Verão, 28 dias (estação inteira, padrão), sem fertilizante (padrão)..."; mensagem
   "faltam 10 dias, sou nível 6 e tenho barril" → lucro {"estacao": "verao", "dias": 10, "nivel": 6, "processar": "barril"}
+- Pergunta sobre ESSA conta logo depois da "Calculadora de lucro" (quantas plantas
+  precisa, tamanho da plantação, quanto dá com mais plantas, qual das opções
+  escolher) também é continuação: repita as premissas que o usuário deu antes.
+  Histórico "Considerei: Verão, 28 dias (estação inteira, padrão)..."; mensagem
+  "de qual tamanho preciso pra ter um lucro bom?" → lucro {"estacao": "verao"}
+- Trocar a estação logo depois da "Calculadora de lucro" ("e na primavera?", "e no
+  outono?", "e na estufa?") também é continuação: estação nova + o que o usuário
+  já tinha dito. Histórico "Considerei: Verão, 28 dias (estação inteira, padrão),
+  sem fertilizante (padrão), nível 6 de cultivo..."; mensagem "e na primavera?" →
+  lucro {"estacao": "primavera", "nivel": 6} (dias faltando são da estação antiga:
+  não leve)
 - "qual plantação mais lucrativa?" → lucro {}
 - "orcamento" é só o ouro que o usuário TEM pra gastar ("tenho 2000 de ouro").
   Meta de ganhar ("meu primeiro milhão", "juntar 100 mil") NÃO é orçamento.
@@ -522,6 +586,7 @@ async def generate_response(
 
     try:
         und = await understand_message(user_message, history)
+        _calc_season_switch(und, user_message, history)
         queries = und.queries
         detected = (
             normalize_mods([*detect_mods(user_message), und.mod])
@@ -564,6 +629,39 @@ async def generate_response(
                     "só, para qual estação (ou Estufa) ele quer a conta; comente que ele "
                     "também pode dizer quantos dias faltam, o nível de cultivo, o "
                     "fertilizante e se tem barris ou jarras de conserva. Termine aí."
+                )
+            elif _calc_already_shown(history, und.calc.params, und.calc.given):
+                # Mesma conta da última tabela (ex.: "quantas plantas preciso pra
+                # lucrar bem?"): repetir a tabela não responde nada. A IA responde
+                # a pergunta com os números da calculadora por quantidade.
+                calc_guide = (
+                    "\n- O usuário JÁ VIU a tabela da calculadora de lucro com estas "
+                    "mesmas premissas (está em [Conversa até agora]): NÃO mostre de novo "
+                    "nem a repita. Responda direto a pergunta dele com estes números "
+                    "exatos da calculadora (mesmas premissas, lucro no período por "
+                    "quantidade de plantas, já descontando semente e fertilizante):\n"
+                    + calc_scale_hint(und.calc.params)
+                    + f"\n- Quem lidera cada coluna: {calc_leaders(und.calc.params)}."
+                    "\n- Use só esses números (não faça outras contas) e chame cada "
+                    "produto pelo nome que está entre parênteses. NÃO despeje a lista "
+                    "toda: em 2 a 4 frases, dê uma resposta prática (ex.: a partir de "
+                    "quantas plantas a melhor opção já rende bem, cru e com máquinas), "
+                    "citando no máximo 2 ou 3 números. O nível de cultivo só muda a "
+                    "QUALIDADE, não o número de colheitas. Não cumprimente. Pode "
+                    "terminar com UMA pergunta curta."
+                )
+            elif not calc_has_results(und.calc.params):
+                # Conta vazia (ex.: faltam 2 dias): sem número nenhum, a IA
+                # tende a inventar "coluna que lidera". Só explica e para.
+                calc_block = format_calc_block(und.calc.params, und.calc.given)
+                calc_guide = (
+                    "\n- O usuário já está vendo, ANTES da sua resposta, a calculadora "
+                    "de lucro dizendo que NENHUMA plantação à venda dá colheita nesse "
+                    "período. Não há números nem colunas: NÃO cite lucro, líder, "
+                    "colunas nem faça contas. Em 1 ou 2 frases, só diga algo concreto "
+                    "do material da wiki que ajude nesse caso (se não houver, uma frase "
+                    "basta). Não cumprimente. NÃO termine com pergunta: a calculadora "
+                    "já pergunta."
                 )
             else:
                 calc_block = format_calc_block(und.calc.params, und.calc.given)
