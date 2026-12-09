@@ -388,3 +388,53 @@ def test_calc_season_switch_needs_calc_right_before(setup):
     hist = [{"role": "user", "content": "oi"}, {"role": "assistant", "content": "Olá!"}]
     answer = _run_with_history("e na primavera?", hist)
     assert "Calculadora de lucro" not in answer
+
+
+# --------------------------------------------------------------------------- #
+# Apelidos e "não encontrei"
+# --------------------------------------------------------------------------- #
+def test_alias_query_is_searched_without_becoming_broad(setup):
+    llm, searched = setup(_und("jogo", "short do prefeito costurar"), {
+        "Calções Roxos da Sorte costurar": [_snip("Alfaiataria", 0.6)],
+    })
+    _run("tem como usar o short do prefeito pra fazer outro?")
+    assert searched == ["short do prefeito costurar", "Calções Roxos da Sorte costurar"]
+    # Apelido não vira pergunta ampla (sem títulos de bloco nem modo complexo).
+    assert llm.calls[-1]["max_tokens"] != 900
+
+
+def test_persona_forbids_asking_to_rephrase():
+    assert "NUNCA peça pro usuário reformular" in pipeline.ASSISTANT_PERSONA
+    assert "múltiplas vezes" in pipeline.ASSISTANT_PERSONA
+
+
+def test_understanding_keeps_what_user_wants_in_followups():
+    assert "a busca leva o assunto E o que o usuário quer saber" in pipeline._UNDERSTAND_SYSTEM
+
+
+def test_no_material_guide_never_asks_to_rephrase(setup):
+    llm, _ = setup(_und("jogo", "algo sem página"), {})
+    _run("algo sem página na wiki?")
+    prompt = llm.calls[-1]["user"]
+    assert "NÃO cobre esta pergunta" in prompt
+    assert "refazer a pergunta" not in prompt and "NÃO peça pro usuário reformular" in prompt
+
+
+def test_failed_understanding_searches_with_last_answer(setup):
+    llm, searched = setup("não é json", {})
+    hist = [
+        {"role": "user", "content": "o que faço com o short do prefeito?"},
+        {"role": "assistant", "content": "Os **Calções Roxos da Sorte** podem ir pra sopa do Luau."},
+    ]
+    _run_with_history("tem como usar ele pra fazer outro?", hist)
+    assert searched[0] == "tem como usar ele pra fazer outro?"
+    assert searched[1] == (
+        "tem como usar ele pra fazer outro? Os Calções Roxos da Sorte podem ir pra sopa do Luau."
+    )
+
+
+def test_understood_message_has_no_context_query(setup):
+    llm, searched = setup(_und("jogo", "Calções Roxos da Sorte costurar"), {})
+    hist = [{"role": "assistant", "content": "Os Calções Roxos da Sorte..."}]
+    _run_with_history("tem como usar ele pra fazer outro?", hist)
+    assert searched == ["Calções Roxos da Sorte costurar"]

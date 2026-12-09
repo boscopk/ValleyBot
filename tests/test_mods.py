@@ -196,7 +196,7 @@ def test_no_source_answer_names_the_detected_mod(setup):
     prompt = llm.calls[-1]["user"]
     assert "parece ser do mod Stardew Valley Expanded" in prompt
     assert "Meu jogo" in prompt  # explica onde ligar
-    assert "SEM dar exemplos de nomes" in prompt
+    assert "NÃO peça pro usuário reformular" in prompt
     assert ev["suggest_mods"] == ["sve"]
 
 
