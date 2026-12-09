@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
 import { supabase } from '@/integrations/supabase/client';
+import { confirmPathFor } from '@/lib/emailLink';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -25,13 +26,25 @@ const readAuthError = (): string | null => {
   );
 };
 
+const LINK_USED =
+  'Esse link já foi usado ou expirou. Se você já clicou nele antes (mesmo em outro aparelho), sua conta já está confirmada: é só entrar com seu e-mail e senha.';
+const NOT_FINISHED =
+  'Não deu para entrar automaticamente. Se você veio do link de confirmação, sua conta já deve estar confirmada: é só entrar com seu e-mail e senha.';
+
 const AuthCallback = () => {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Link novo de e-mail (`token_hash`): a confirmação é feita em /auth/confirm.
+    const confirmPath = confirmPathFor(window.location.search);
+    if (confirmPath) {
+      navigate(confirmPath, { replace: true });
+      return;
+    }
+
     if (readAuthError()) {
-      setError('O link expirou ou é inválido. Tente entrar novamente.');
+      setError(LINK_USED);
       return;
     }
 
@@ -55,7 +68,9 @@ const AuthCallback = () => {
     });
 
     const timeout = setTimeout(() => {
-      if (!done) setError('Não foi possível concluir o login. Tente novamente.');
+      // Comum quando o link de e-mail antigo (PKCE) é aberto em outro
+      // aparelho: a conta é confirmada, mas o login automático não rola.
+      if (!done) setError(NOT_FINISHED);
     }, 10000);
 
     return () => {
@@ -77,7 +92,7 @@ const AuthCallback = () => {
               className="w-full"
               onClick={() => navigate('/auth', { replace: true })}
             >
-              Voltar ao login
+              Entrar
             </Button>
           </CardContent>
         </Card>
