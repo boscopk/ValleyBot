@@ -9,6 +9,7 @@ import { Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { traduzErroAuth } from '@/lib/authErrors';
+import { confirmPathFor } from '@/lib/emailLink';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,6 +43,14 @@ const ResetPassword = () => {
   });
 
   useEffect(() => {
+    // Link novo de e-mail (`token_hash`): o código é usado em /auth/confirm,
+    // que volta pra cá já com a sessão.
+    const confirmPath = confirmPathFor(window.location.search);
+    if (confirmPath) {
+      navigate(confirmPath, { replace: true });
+      return;
+    }
+
     let settled = false;
     const markReady = () => {
       if (settled) return;
@@ -69,7 +78,7 @@ const ResetPassword = () => {
       subscription.unsubscribe();
       clearTimeout(timeout);
     };
-  }, []);
+  }, [navigate]);
 
   const onSubmit = handleSubmit(async ({ password }) => {
     try {
