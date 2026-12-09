@@ -1,0 +1,12 @@
+{
+  "_sobre": "Apelidos de jogador -> nome usado na wiki PT. Quando um termo aparece na busca (ou na mensagem), entra uma busca a mais com o nome da wiki. Ache candidatos no painel admin > Métricas > Lacunas.",
+  "apelidos": [
+    {
+      "termos": ["shorts? do prefeito", "shorts? do lewis", "shorts? roxos?", "cueca do (prefeito|lewis)"],
+      "wiki": "Calções Roxos da Sorte"
+    },
+    {"termos": ["deluxe speed[- ]?gro"], "wiki": "Solo Foliar Premium"},
+    {"termos": ["hyper speed[- ]?gro"], "wiki": "Hiper Solo Foliar"},
+    {"termos": ["(?<!deluxe )(?<!hyper )speed[- ]?gro"], "wiki": "Solo Foliar"}
+  ]
+}

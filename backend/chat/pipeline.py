@@ -17,6 +17,7 @@ from backend.errors import AppError
 from backend.llm import get_llm
 from backend.mods import MOD_KEYS, MOD_LABELS, MOD_NAMES, MOD_NAMESPACES, detect_mods, normalize_mods
 from backend.rag import retrieve
+from backend.rag.aliases import alias_queries
 from backend.calc.profits import CalcRequest, format_block as format_calc_block
 from backend.calc.profits import crops as calc_crops
 from backend.calc.profits import has_results as calc_has_results
@@ -44,7 +45,12 @@ Regras de estilo
    tabelas quando comparar). Máx. 400 palavras.
 4) Fidelidade: nomes (itens, plantações, peixes, personagens, lugares), números,
    preços, tempos, datas e estações só podem vir do [Material de referência da wiki].
-   O que não estiver lá, não afirme — diga que não tem esse detalhe na base. Leia
+   O que não estiver lá, não afirme. Antes de dizer que não tem, releia o material:
+   a resposta pode estar dita de outro jeito (ex.: "o processo pode ser feito
+   múltiplas vezes" responde "dá pra pegar mais de um?"). Se não tiver mesmo, diga
+   numa frase que esse detalhe não está na base, conte o que o material traz de
+   relacionado ao assunto e siga a regra 5. NUNCA peça pro usuário reformular,
+   "focar em um elemento" ou perguntar de outro jeito: a falta é da base, não dele. Leia
    com cuidado: descrições do jogo podem ser figuradas (ex.: "uma hora" = "em algum
    momento", não 60 minutos).
 5) Termine com UMA só pergunta curta de follow-up para continuar a conversa
@@ -164,6 +170,22 @@ def _calc_season_switch(und: "Understanding", message: str, history: list[dict] 
     if not last or "Calculadora de lucro" not in (last.get("content") or ""):
         return
     und.calc = parse_calc_request({"estacao": seasons.pop()})
+
+
+_MD_NOISE = re.compile(r"[#*_`>|\[\]]|\(https?://[^)]*\)")
+
+
+def _context_query(message: str, history: list[dict] | None, words: int = 30) -> list[str]:
+    """Reserva quando o entendimento falhou (timeout/erro): "tem como usar ele?"
+    sozinho não diz do que se fala. O começo da última resposta do bot quase
+    sempre cita o assunto pelo nome da wiki — junta com a mensagem numa busca
+    a mais. Sem chamada de IA."""
+    last = next((t.get("content") or "" for t in reversed(history or [])
+                 if t.get("role") == "assistant"), "")
+    if "Calculadora de lucro" in last:
+        return []  # a tabela não diz o assunto; a calculadora tem a própria rede
+    text = " ".join(_MD_NOISE.sub(" ", last).split()[:words])
+    return [f"{message} {text}"] if text else []
 
 
 def _strip_default_marks(text: str) -> str:
@@ -301,6 +323,10 @@ Exemplos (X e Y são nomes que viriam do histórico):
 - histórico fala de X; mensagem "qual é a rotina dele?" → busca "rotina de X"
 - histórico fala de X; mensagem "me mande uma tabela dos presentes" → busca "presentes favoritos de X"
 - histórico vazio; mensagem "qual é a rotina dele?" → busca "qual é a rotina dele?"
+- Numa continuação, a busca leva o assunto E o que o usuário quer saber dele agora
+  (a ação, o uso, a dúvida) — só o assunto traz a mesma página de antes:
+  histórico fala de X; mensagem "tem como usar ele pra fazer outra coisa?" → busca "X costurar criar";
+  histórico fala de X; mensagem "dá pra pegar mais de um?" → busca "X conseguir mais de um repetir"
 
 extras (só para "jogo"; senão []): até 3 buscas a mais, SÓ quando a pergunta é ampla
 e nenhuma página da wiki sozinha responde — estratégia ("como ganhar dinheiro rápido",
@@ -587,7 +613,13 @@ async def generate_response(
     try:
         und = await understand_message(user_message, history)
         _calc_season_switch(und, user_message, history)
+        # Apelido de jogador ("short do prefeito") → busca a mais com o nome da
+        # wiki ("Calções Roxos da Sorte"). Não conta como pergunta ampla.
         queries = und.queries
+        if und.kind == "jogo":
+            if not und.understood:
+                queries = [*queries, *_context_query(user_message, history)]
+            queries = [*queries, *alias_queries(queries, user_message)]
         detected = (
             normalize_mods([*detect_mods(user_message), und.mod])
             if und.kind == "jogo" else []
@@ -600,7 +632,7 @@ async def generate_response(
             mods=active,
             suggest_mods=suggested,
         )
-        multi = len(queries) > 1
+        multi = len(und.queries) > 1
         if multi:
             mode = "complex"  # pergunta ampla: espaço pra juntar os subtemas
             max_tokens = 900
@@ -721,10 +753,9 @@ async def generate_response(
                 "curta, que não encontrou isso na base da wiki. NÃO cite nomes de itens, "
                 "plantações, peixes, personagens, lugares, preços, datas ou números — "
                 "você não tem como conferir e erraria. No máximo um ou dois princípios "
-                "gerais, sem nomes. Depois sugira refazer a pergunta mirando uma coisa "
-                "só (um item, uma máquina, uma plantação, um personagem), SEM dar "
-                "exemplos de nomes (nem de itens, nem de personagens) — e termine aí, "
-                "sem pergunta extra de follow-up. Se a pergunta for sobre mods, diga "
+                "gerais, sem nomes. NÃO peça pro usuário reformular nem perguntar de "
+                "outro jeito — a falta é da base, não dele — e termine aí, sem "
+                "pergunta extra de follow-up. Se a pergunta for sobre mods, diga "
                 "que a base cobre o jogo base e os mods Stardew Valley Expanded e "
                 "Ridgeside Village — outros mods não."
             )

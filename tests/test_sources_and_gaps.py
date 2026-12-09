@@ -87,7 +87,9 @@ def test_continuation_is_searched_rewritten(setup):
 def test_understanding_failure_falls_back_to_original(setup):
     _, searched = setup(RuntimeError("groq fora"), [VINCENT])
     answer, ev = _run("qual é a rotina do Vincent?", HIST)
-    assert searched == ["qual é a rotina do Vincent?"]
+    # A original primeiro; com histórico, a busca de reserva com a última resposta.
+    assert searched[0] == "qual é a rotina do Vincent?"
+    assert len(searched) == 2 and searched[1].startswith("qual é a rotina do Vincent? ")
     assert ev["question_kind"] is None  # não classificada
     assert answer.startswith("Resposta do bot.")
 
