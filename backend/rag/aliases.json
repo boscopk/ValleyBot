@@ -2,9 +2,18 @@
   "_sobre": "Apelidos de jogador -> nome usado na wiki PT. Quando um termo aparece na busca (ou na mensagem), entra uma busca a mais com o nome da wiki. Ache candidatos no painel admin > Métricas > Lacunas.",
   "apelidos": [
     {
-      "termos": ["shorts? do prefeito", "shorts? do lewis", "shorts? roxos?", "cueca do (prefeito|lewis)"],
+      "termos": ["shorts? do prefeito", "shorts? do lewis", "shorts? roxos?", "cueca do (prefeito|lewis)", "lucky purple shorts"],
       "wiki": "Calções Roxos da Sorte"
     },
+    {
+      "termos": ["maestria", "mastery", "novo caminho", "caminho novo",
+                 "(n[ií]vel|level|lvl) ?10 em todas", "todas as (skills|habilidades) (no )?(n[ií]vel|level) ?10"],
+      "wiki": "Caverna de Maestria"
+    },
+    {"termos": ["skills?"], "wiki": "Habilidades"},
+    {"termos": ["stardrops?"], "wiki": "Fruta-estrela"},
+    {"termos": ["starfruits?"], "wiki": "Carambola"},
+    {"termos": ["cindersap( forest)?"], "wiki": "Floresta Cinzaseiva"},
     {"termos": ["deluxe speed[- ]?gro"], "wiki": "Solo Foliar Premium"},
     {"termos": ["hyper speed[- ]?gro"], "wiki": "Hiper Solo Foliar"},
     {"termos": ["(?<!deluxe )(?<!hyper )speed[- ]?gro"], "wiki": "Solo Foliar"}

@@ -132,7 +132,7 @@ def test_direct_question_keeps_single_search_with_medium_reasoning(setup):
     assert searched == ["presentes favoritos de Abigail"]
     final = llm.calls[-1]
     assert final["reasoning"] == "medium" and final["temperature"] == 0.3
-    assert final["max_tokens"] == 350  # pergunta direta continua curta
+    assert final["max_tokens"] == 600  # pergunta direta: teto menor que a ampla
 
 
 @pytest.mark.parametrize("tipo", ["conversa", "fora"])
@@ -438,3 +438,20 @@ def test_understood_message_has_no_context_query(setup):
     hist = [{"role": "assistant", "content": "Os Calções Roxos da Sorte..."}]
     _run_with_history("tem como usar ele pra fazer outro?", hist)
     assert searched == ["Calções Roxos da Sorte costurar"]
+
+
+# --------------------------------------------------------------------------- #
+# Resposta cortada no limite de tokens
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("raw,expected", [
+    ("Primeira frase. Os itens que você ganha aparecem na aba",
+     "Primeira frase."),
+    ("Parágrafo um.\n\nParágrafo dois sem fim", "Parágrafo um."),
+    ("Termina bem?", "Termina bem?"),
+    ("Lista:\n- Diamante: 150 ouros\n- Rubi", "Lista:\n- Diamante: 150 ouros\n- Rubi"),
+    ("| a | b |\n|---|---|\n| 1 | 2 |", "| a | b |\n|---|---|\n| 1 | 2 |"),
+    ("Sem pontuação nenhuma", "Sem pontuação nenhuma"),
+    ('Ele disse "O Último Caminho." Depois veio', 'Ele disse "O Último Caminho."'),
+])
+def test_trim_cut_answer(raw, expected):
+    assert pipeline.trim_cut_answer(raw) == expected
