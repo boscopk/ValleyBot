@@ -188,6 +188,26 @@ def _context_query(message: str, history: list[dict] | None, words: int = 30) ->
     return [f"{message} {text}"] if text else []
 
 
+_SENTENCE_END = re.compile(r"[.!?…](?:[\"'”»)*_]*)(?=\s|$)")
+
+
+def trim_cut_answer(text: str) -> str:
+    """Resposta que bateu no limite de tokens para no meio da frase ("aparecem
+    na aba"). Se o último parágrafo é texto corrido sem pontuação final, corta
+    no fim da última frase completa. Lista, tabela e título ficam como estão
+    (costumam vir sem ponto)."""
+    text = text.rstrip()
+    if not text:
+        return text
+    last = text.rsplit("\n", 1)[-1].strip()
+    if re.match(r"([-*+]|\d+[.)]|#|\|)", last) or re.search(r"[.!?…:;)\"'”»*_]$", last):
+        return text
+    ends = list(_SENTENCE_END.finditer(text))
+    if not ends:
+        return text
+    return text[: ends[-1].end()].rstrip()
+
+
 def _strip_default_marks(text: str) -> str:
     return _DEFAULT_MARK.sub("", text).strip()
 
@@ -317,6 +337,9 @@ busca (só para "jogo"; senão ""): o ASSUNTO a procurar na wiki, curto, em port
 - troque pronomes e referências ("dele", "essas", "isso", "lá") pelo nome concreto
   que aparece no [Histórico] (personagem, item, lugar, atividade);
 - tire pedidos de formato e cortesia ("mande uma tabela", "explique brevemente", "por favor");
+- nome do jogo escrito em inglês ("Stardrop", "Mastery Cave", "Crystalarium") fica
+  EM INGLÊS, como o usuário escreveu — não traduza por conta própria (o nome oficial
+  em português costuma ser outro; o sistema converte);
 - NUNCA invente um nome que não esteja no [Histórico] ou na [Mensagem]: se não dá
   pra saber a quem a referência aponta, mantenha a mensagem como está.
 Exemplos (X e Y são nomes que viriam do histórico):
@@ -607,7 +630,9 @@ async def generate_response(
         return "Olá! Como posso ajudar na sua fazenda hoje?"
 
     mode = classify_complexity(user_message)
-    max_tokens = 350 if mode == "objective" else 900
+    # Teto de segurança, não o tamanho normal (esse vem do prompt): com 350 a
+    # resposta às vezes parava no meio da frase.
+    max_tokens = 600 if mode == "objective" else 900
     active = normalize_mods(mods)
 
     try:
@@ -822,7 +847,7 @@ Tarefa:
         )
         used = telemetry.pop_llm_used() or {"llm_provider": llm.name, "used_fallback": False}
         telemetry.note(**used)
-        answer = strip_model_sources(answer)
+        answer = trim_cut_answer(strip_model_sources(answer))
         if not answer:
             raise AnswerUnavailable()
 
